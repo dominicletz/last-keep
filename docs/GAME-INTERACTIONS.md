@@ -122,6 +122,8 @@ Actions: a fast shot, a dash, mark, and a volley. Mark makes the target take mor
 
 Produces: the early look at the next wave, and one extra ring of the shared map. While a scout is alive, the direction hints stay on screen before the last five seconds of the day. The extra ring is Chebyshev distance 2. A farmer still reveals the chunk underfoot and the eight neighbors.
 
+On nights two and three, whole packs alternate between the two nearest live portals. If only one remains, it sends every pack. The scout sees the expected direction of entry into the yard. Ground troops follow the terrain around rivers and cliffs. If terrain blocks the direct exit on night two, the lone wolf starts one walkable step along the route ahead of the goblins. Bats fly straight. Heroes can draw enemies away from that route. Packs on the same bearing share a label. Breaking a portal during the day updates the warnings and preserves the pack counts. With no portals left, the warning anticipates the outer portal that rekindles at dusk.
+
 Who depends on it: the builder who has to guess which side to wall. Without a scout the party only sees the next wave in the last five seconds, and marked targets are not softer.
 
 ### Warrior

@@ -165,7 +165,14 @@ export function hintBeacon(hint, radius = 520) {
 }
 
 export function hintBeacons(hints, radius = 520) {
-  return (hints || []).filter((hint) => hint && hint.kind).map((hint) => hintBeacon(hint, radius))
+  const bearings = new Map()
+  for (const hint of hints || []) {
+    if (!hint?.kind) continue
+    const beacon = bearings.get(hint.angle)
+    if (beacon) beacon.label += ` · ${packWord(hint)}`
+    else bearings.set(hint.angle, hintBeacon(hint, radius))
+  }
+  return [...bearings.values()]
 }
 
 export function rosterAnchor(players) {

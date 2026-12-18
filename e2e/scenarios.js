@@ -878,10 +878,34 @@ async function twoPlayerNight(browser) {
   expect(score).toBeGreaterThanOrEqual(1000)
   await expect(page.locator("[data-score]")).toHaveText(`Score ${score}`)
   await page.screenshot({ path: shot("cleared-host.png") })
+  await assertSecondNightBeacons(page)
   await assertClearedAudio(page)
   expect(errors, errors.join("\n")).toEqual([])
   await host.context.close()
   await guest.context.close()
+}
+
+async function assertSecondNightBeacons(page) {
+  await page.bringToFront()
+  await page.locator("[data-start]").click()
+  const beacons = page.locator("[data-hints] .beacon:not(.land)")
+  await expect(beacons.first()).toBeVisible()
+  const labels = await beacons.evaluateAll((nodes) => {
+    const boxes = nodes.map((node) => node.getBoundingClientRect())
+    return nodes.map((node, i) => {
+      const box = boxes[i]
+      const inside = box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight
+      const overlap = boxes.some(
+        (other, j) =>
+          i !== j && box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top
+      )
+      if (!inside || overlap || !box.width || !box.height) throw new Error(`Unreadable beacon: ${node.innerText}`)
+      return node.innerText
+    })
+  })
+  expect(labels.length).toBeLessThanOrEqual(2)
+  expect(labels.flatMap((label) => label.split(" · ")).sort()).toEqual(["1 wolf", "3 skeletons", "4 goblins"])
+  await page.screenshot({ path: shot("wave-two-beacons.png") })
 }
 
 async function movementIsInterpolated(page) {

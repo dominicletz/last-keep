@@ -7,6 +7,8 @@ defmodule LastKeep.Game.Sim do
   alias LastKeep.Game.Waves
   alias LastKeep.Game.World
 
+  @direct_approach 420.0
+
   @empty_input %{
     mx: 0.0,
     my: 0.0,
@@ -938,7 +940,7 @@ defmodule LastKeep.Game.Sim do
             event(state, %{type: "death", kind: :portal, x: portal.x, y: portal.y, amount: amount})
 
           if state.wave >= 1 do
-            retaliate_portal(state, portal)
+            state |> assign_approaches() |> retaliate_portal(portal)
           else
             state
           end
@@ -1723,7 +1725,8 @@ defmodule LastKeep.Game.Sim do
     check_terrain = not Rules.flies_over_walls?(monster.kind)
 
     {dx, dy, stx, sty} =
-      if check_terrain and tx == 0.0 and ty == 0.0 and hypot(monster.x, monster.y) > 420.0 do
+      if check_terrain and tx == 0.0 and ty == 0.0 and
+           hypot(monster.x, monster.y) > @direct_approach do
         flow_heading(state.world.seed, monster.x, monster.y, tx, ty)
       else
         {ux, uy} = norm(tx - monster.x, ty - monster.y)
@@ -2020,60 +2023,89 @@ defmodule LastKeep.Game.Sim do
     end)
   end
 
+  defp plan_next_wave(state) do
+    {hints, rng} = Waves.plan(state.wave + 1, state.rng)
+    assign_approaches(%{state | hints: hints, rng: rng})
+  end
+
+  defp assign_approaches(%{phase: {:build, _}, wave: cleared} = state) when cleared in 1..2 do
+    portals =
+      case nearest_portals(state) do
+        [] -> [outer_portal(state)]
+        live -> Enum.take(live, 2)
+      end
+
+    hints =
+      Enum.zip_with(state.hints, Stream.cycle(portals), fn group, portal ->
+        {x, y} = portal_spawn(state, portal, group)
+
+        angle =
+          if Rules.flies_over_walls?(group.kind),
+            do: :math.atan2(y, x),
+            else: approach_angle(state.world.seed, x, y)
+
+        Map.merge(group, %{spawn: {x, y}, angle: angle})
+      end)
+
+    %{state | hints: hints}
+  end
+
+  defp assign_approaches(state), do: state
+
+  defp approach_angle(seed, x, y) do
+    if hypot(x, y) <= @direct_approach do
+      :math.atan2(y, x)
+    else
+      case flow_heading(seed, x, y, 0.0, 0.0) do
+        {_, _, nx, ny} when nx == 0 and ny == 0 -> :math.atan2(y, x)
+        {_, _, nx, ny} -> approach_angle(seed, nx, ny)
+      end
+    end
+  end
+
   defp start_wave(state) do
     wave = state.wave + 1
+    state = if state.hints == [], do: plan_next_wave(state), else: state
     state = maybe_rekindle_portal(state, wave)
-
-    {hints, rng} =
-      if state.hints == [], do: Waves.plan(wave, state.rng), else: {state.hints, state.rng}
 
     state = %{
       state
       | wave: wave,
-        rng: rng,
         phase: {:wave, Rules.wave_ticks()},
-        hints: hints,
         enraged: false
     }
 
-    Enum.reduce(hints, state, fn group, state ->
+    Enum.reduce(state.hints, state, fn group, state ->
       spawn_group(state, group, wave)
     end)
+  end
+
+  defp outer_portal(state) do
+    state.world.seed
+    |> World.generate()
+    |> Map.fetch!(:pois)
+    |> Enum.filter(&(&1.kind == :portal))
+    |> Enum.max_by(fn poi -> {poi.x * poi.x + poi.y * poi.y, poi.id} end)
   end
 
   # Kingdom Two Crowns cliff-portal rule: breaking portals stops those bearings
   # while any portal stands, but clearing all six rekindles the farthest outer
   # portal on the next night so an endless run never collapses into empty waves.
   defp maybe_rekindle_portal(%{world: %{portals: []}} = state, wave) when wave >= 2 do
-    outer =
-      state.world.seed
-      |> World.generate()
-      |> Map.fetch!(:pois)
-      |> Enum.filter(&(&1.kind == :portal))
-      |> Enum.max_by(fn poi -> {poi.x * poi.x + poi.y * poi.y, poi.id} end, fn -> nil end)
+    poi = outer_portal(state)
+    hp = round(Rules.portal_hp() * Rules.hp_scale(wave))
+    rebuilt = Map.merge(poi, %{hp: hp, max_hp: hp, r: 28.0})
 
-    case outer do
-      nil ->
-        state
-
-      poi ->
-        hp = round(Rules.portal_hp() * Rules.hp_scale(wave))
-        rebuilt = Map.merge(poi, %{hp: hp, max_hp: hp, r: 28.0})
-
-        %{state | world: %{state.world | portals: [rebuilt]}}
-        |> event(%{type: "portal", x: poi.x, y: poi.y})
-    end
+    %{state | world: %{state.world | portals: [rebuilt]}}
+    |> event(%{type: "portal", x: poi.x, y: poi.y})
   end
 
   defp maybe_rekindle_portal(state, _wave), do: state
 
   defp spawn_group(state, group, wave) do
     group
-    |> spawn_sources(state, wave)
-    |> Enum.with_index(1)
-    |> Enum.reduce(state, fn {source, i}, state ->
-      {x, y} = place_spawn(state, source, wave, i)
-
+    |> spawn_positions(state, wave)
+    |> Enum.reduce(state, fn {x, y}, state ->
       spawn_monster(state, %{
         kind: group.kind,
         x: x,
@@ -2084,27 +2116,41 @@ defmodule LastKeep.Game.Sim do
     end)
   end
 
-  defp spawn_sources(group, state, 1), do: wave_one_bearings(group, state)
-
-  defp spawn_sources(group, state, _wave) do
-    portals = nearest_portals(state)
-    n = length(portals)
-
-    if n == 0 do
-      []
-    else
-      for i <- 0..(group.count - 1), do: {:portal, Enum.at(portals, rem(i, n))}
-    end
+  defp spawn_positions(group, state, 1) do
+    group
+    |> wave_one_bearings(state)
+    |> Enum.with_index(1)
+    |> Enum.map(fn {angle, i} ->
+      dist = Rules.spawn_distance(1, i)
+      {:math.cos(angle) * dist, :math.sin(angle) * dist}
+    end)
   end
 
-  defp place_spawn(_state, angle, 1, i) when is_number(angle) do
-    dist = spawn_ring(1, i)
-    {:math.cos(angle) * dist, :math.sin(angle) * dist}
+  defp spawn_positions(%{spawn: spawn, count: count}, _state, _wave),
+    do: List.duplicate(spawn, count)
+
+  defp spawn_positions(group, state, _wave) do
+    state
+    |> nearest_portals()
+    |> Stream.cycle()
+    |> Enum.take(group.count)
+    |> Enum.map(&portal_spawn(state, &1))
   end
 
-  defp place_spawn(state, {:portal, poi}, _wave, _i) do
+  defp portal_spawn(state, poi, group \\ nil) do
     {x, y} = step_toward_origin(poi.x, poi.y, 40)
-    if World.open?(state.world.seed, x, y), do: {x, y}, else: {poi.x * 1.0, poi.y * 1.0}
+
+    cond do
+      World.open?(state.world.seed, x, y) ->
+        {x, y}
+
+      match?(%{kind: :wolf, count: 1}, group) ->
+        {_, _, nx, ny} = flow_heading(state.world.seed, poi.x, poi.y, poi.x, poi.y)
+        {nx, ny}
+
+      true ->
+        {poi.x * 1.0, poi.y * 1.0}
+    end
   end
 
   defp step_toward_origin(x, y, dist) do
@@ -2144,19 +2190,15 @@ defmodule LastKeep.Game.Sim do
 
   defp poi_angle(poi), do: :math.atan2(poi.y, poi.x)
 
-  defp spawn_ring(wave, i), do: Rules.spawn_distance(wave, i)
-
   defp clear_wave(state) do
-    {hints, rng} = Waves.plan(state.wave + 1, state.rng)
     state = add_resource(state, :gold, Rules.clear_purse(state.town))
 
     %{
       state
       | phase: {:build, Rules.build_ticks(state.wave)},
-        hints: hints,
-        rng: rng,
         enraged: false
     }
+    |> plan_next_wave()
   end
 
   defp enrage(state) do

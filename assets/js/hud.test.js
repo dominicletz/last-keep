@@ -275,6 +275,18 @@ test("a hinted pack stands on its approach bearing", () => {
   assert.deepEqual(hintBeacons([]), [])
 })
 
+test("packs sharing a bearing use one beacon and retain each count", () => {
+  const beacons = hintBeacons([
+    { angle: 0, kind: "goblin", count: 4 },
+    { angle: 0.1, kind: "skeleton", count: 3 },
+    { angle: 0, kind: "wolf", count: 1 }
+  ], 400)
+  assert.equal(beacons.length, 2)
+  assert.deepEqual(beacons[0], { x: 400, y: 0, label: "4 goblins · 1 wolf" })
+  assert.equal(beacons[1].label, "3 skeletons")
+  assert.ok(beacons[1].y > 0)
+})
+
 test("the roster board sits west of the party", () => {
   const board = rosterAnchor([
     { x: 20, y: 10 },
