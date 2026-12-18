@@ -7,7 +7,7 @@ test.use({ viewport: { width: 1280, height: 800 } })
 // Order spreads the long walks across the six CI shards. Shard size is four
 // for the first groups, so a long test sits on every fourth row.
 
-test("two players start the night, place a wall, and clear wave 1", async ({ browser }) => {
+test("two players start the night, place a wall, clear wave 1 and see the wave 2 approaches", async ({ browser }) => {
   await twoPlayerNight(browser)
 })
 
