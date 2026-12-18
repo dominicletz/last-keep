@@ -2,7 +2,7 @@
 
 Last Keep is a co-op medieval defense game. A band of heroes holds a keep in a forest clearing, builds between waves, and fights monsters that come from every side. The run ends when the keep falls. The score is waves survived plus kills.
 
-The design notes live in [CONCEPT.md](CONCEPT.md).
+Read the [game concept](CONCEPT.md) and the [first three nights experiment](docs/concepts/FIRST-THREE-NIGHTS.md).
 
 ## Play
 

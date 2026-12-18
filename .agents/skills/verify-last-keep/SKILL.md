@@ -78,6 +78,8 @@ Server rules that the browser cannot force (a refused cost, Fireball damage, the
 
 ## Evidence
 
+After the first clear, `twoPlayerNight` checks the wave-two beacons and writes `wave-two-beacons.png`. Read the labels together. They must account for all eight enemies. `test/last_keep/game/approaches_test.exs` checks the directions against actual yard entries on nights two and three. Run `mix run --no-start script/first_nights.exs` to compare idle parties across 20 maps.
+
 Write screenshots to `tmp/verify-artifacts/`. `twoPlayerNight` writes `coop-host.png`, `coop-guest.png`, `reason-host.png`, `wall-host.png`, `wave-host.png`, `wave-guest.png`, `combat-host.png`, and `cleared-host.png`. `joinFromForm` writes `form-join.png`. `heroSilhouettes` writes `heroes-host.png`. `mobileTouch` writes `mobile-landscape.png` and `mobile-portrait.png`. Cleanup does not delete that directory.
 
 A passing run shows both players, a placed wall, the refusal reason, goblins on the yard inside the camera, a damage number, and a cleared wave. A roster assertion without the screenshot is not proof. A monster count without red pixels at the goblin's projected position is not proof.
