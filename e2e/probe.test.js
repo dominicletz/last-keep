@@ -156,3 +156,11 @@ test("scripted walks wait on the server position", () => {
     assert.doesNotMatch(body, /waitForTimeout/, name)
   }
 })
+
+test("the co-op and touch scenarios can be sharded individually", () => {
+  for (const spec of ["coop.spec.js", "mobile.spec.js"]) {
+    const source = stripComments(fs.readFileSync(path.join(__dirname, spec), "utf8"))
+    assert.doesNotMatch(source, /test\.(beforeAll|afterAll)\s*\(/, spec)
+    assert.match(source, /test\.beforeEach\(prepareProof\)/, spec)
+  }
+})

@@ -6,9 +6,15 @@
     <meta name="csrf-token" content={get_csrf_token()} />
     <title>{assigns[:page_title] || "Last Keep"}</title>
     <link rel="icon" href={~p"/favicon.ico"} />
-    <link rel="stylesheet" href={~p"/css/game.css"} />
-    <script defer type="text/javascript" src={~p"/assets/js/app.js"}>
-    </script>
+    <%= if @page == "siege" do %>
+      <link rel="stylesheet" href={~p"/css/siege.css"} />
+      <script defer src={~p"/assets/js/siege.js"}>
+      </script>
+    <% else %>
+      <link rel="stylesheet" href={~p"/css/game.css"} />
+      <script defer type="text/javascript" src={~p"/assets/js/app.js"}>
+      </script>
+    <% end %>
   </head>
   <body data-page={@page} data-code={@code}>
     {@inner_content}

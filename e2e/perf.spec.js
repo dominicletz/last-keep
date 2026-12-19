@@ -72,7 +72,7 @@ test("a player's page starts fast, paints while it moves, and rests while it sta
     }).observe({ type: "longtask", buffered: true })
   })
   const page = await context.newPage()
-  await page.goto("/?hooks=0")
+  await page.goto("/classic?hooks=0")
   await page.waitForFunction(() => performance.getEntriesByName("lastkeep:firstMenuFrame").length === 1)
   await page.waitForTimeout(500)
   const freeze = await page.evaluate(() => {
@@ -162,7 +162,7 @@ test("the menu holds its paints and the sheet loader while Create waits on the s
     answered = Date.now()
     await route.continue()
   })
-  await page.goto("/?hooks=0")
+  await page.goto("/classic?hooks=0")
   await page.waitForFunction(() => performance.getEntriesByName("lastkeep:firstMenuFrame").length === 1)
   await page.locator("#player-name").fill("Ada")
   // A keep-alive paint can already be in flight when the click lands.
@@ -187,7 +187,7 @@ test("a failed Create lets the menu paint again", async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } })
   const page = await context.newPage()
   await page.route("**/api/rooms", (route) => route.fulfill({ status: 503, contentType: "application/json", body: '{"error":"The keep is busy."}' }))
-  await page.goto("/?hooks=0")
+  await page.goto("/classic?hooks=0")
   await page.waitForFunction(() => performance.getEntriesByName("lastkeep:firstMenuFrame").length === 1)
   await page.locator("#player-name").fill("Ada")
   await page.locator("#start-button").click()

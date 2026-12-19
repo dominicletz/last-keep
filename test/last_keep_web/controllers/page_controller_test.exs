@@ -24,15 +24,24 @@ defmodule LastKeepWeb.PageControllerTest do
   end
 
   test "the home page carries the room layers hidden, so Create needs no reload", %{conn: conn} do
-    body = conn |> get(~p"/") |> html_response(200)
+    body = conn |> get(~p"/classic") |> html_response(200)
     assert body =~ ~s(<div id="turn" hidden>)
     assert body =~ "Rotate your device"
     assert body =~ ~s(<div id="hud" hidden>)
     assert body =~ ~s(id="overlay")
   end
 
-  test "GET /", %{conn: conn} do
-    conn = get(conn, ~p"/")
+  test "the siege and invite load only the new entry point", %{conn: conn} do
+    for path <- ["/", "/play/ABCDEF"] do
+      body = conn |> get(path) |> html_response(200)
+      assert body =~ "start-button"
+      assert body =~ "/assets/js/siege.js"
+      refute body =~ "/assets/js/app.js"
+    end
+  end
+
+  test "GET /classic", %{conn: conn} do
+    conn = get(conn, ~p"/classic")
     body = html_response(conn, 200)
     assert body =~ "Last Keep"
     assert body =~ "/images/hd2d/title.png"

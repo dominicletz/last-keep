@@ -1,5 +1,28 @@
 # Game interactions
 
+## Four roads
+
+The [simulation](../lib/last_keep/siege.ex) owns movement, combat and purchases. A room runs at 20 ticks per second. Its raid plan drives the red gate counts and the enemies that enter. Everyone sees the same four sites. Each hero controls their own upgrades.
+
+| Choice | Effect |
+| --- | --- |
+| Knight | Cleave nearby enemies, stun them with Shield bash or heal allies with Rally. |
+| Ranger | Shoot the nearest target, hit several with Volley or cover every road with Arrow storm. |
+| Mage | Hit clusters, freeze them with Frost nova or strike a group with Meteor. |
+| Wall | Spend four timber to block a road. Enemies attack it before the keep. |
+| Tower | Spend eight timber to block a road and fire at nearby enemies. |
+| Repair | Spend five timber to restore up to 80 keep health. |
+| Timber | Start with 12, earn one per kill and four at dawn. The first hero to reach the chest before night earns another four for the party. |
+| Upgrades | A clear gives each hero a point. Might increases damage, Haste reduces strike cooldown, Vigor adds health. Points carry across nights. |
+| Night | Goblins, wolves and ogres close in. From night two, a Hexer fires at its road defense or the keep from afar. Every fifth night includes a boss. |
+| Defeat | A hero returns after five seconds or at dawn. Losing the keep ends the run. Restart retains the party and resets defenses and upgrades. |
+
+[Simulation tests](../test/last_keep/siege_test.exs) cover these rules. [Channel tests](../test/last_keep_web/channels/siege_channel_test.exs) cover joining and reconnecting.
+
+## Classic
+
+The following graph covers the archived game at `/classic`.
+
 This is the source of truth for how roles touch each other. The machine-readable graph is [`interactions.json`](interactions.json). `test/last_keep/game/interactions_test.exs` checks that file against `Rules` and the simulation source. If a rule changes, change the JSON in the same commit.
 
 [`CONCEPT.md`](../CONCEPT.md) is the original pitch. Where this page and the concept disagree, the concept line is an edge marked `planned` in the JSON, and the gap is in [`playtests/BACKLOG.md`](../playtests/BACKLOG.md). The Kingdom Two Crowns 3D design north star and sequenced milestones live in [`concepts/ROADMAP.md`](concepts/ROADMAP.md).
