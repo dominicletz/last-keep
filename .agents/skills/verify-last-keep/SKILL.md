@@ -44,6 +44,8 @@ Stop if that fails. Do not drive a server this run did not start, except the pro
 
 ## Drive
 
+Use per-test setup for browser evidence. Run Playwright with the CI filters and `--list` for each shard after adding scenarios.
+
 ```sh
 npx playwright test
 ```

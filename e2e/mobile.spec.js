@@ -1,7 +1,7 @@
 const { test } = require("@playwright/test")
 const { mobileTouch, phoneClear, prepareProof } = require("./scenarios")
 
-test.beforeAll(prepareProof)
+test.beforeEach(prepareProof)
 test.use({
   viewport: { width: 844, height: 390 },
   hasTouch: true,
