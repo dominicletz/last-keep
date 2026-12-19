@@ -9,12 +9,16 @@ defmodule LastKeep.Siege.Room do
   @capacity 15
   @stop_motion %{"action" => "move", "x" => 0, "y" => 0}
 
-  def start_link({code, grace_ms}) do
-    GenServer.start_link(__MODULE__, grace_ms, name: {:via, Registry, {Siege.Registry, code}})
+  def start_link({code, grace_ms}), do: start_link({code, grace_ms, 1})
+
+  def start_link({code, grace_ms, land}) do
+    GenServer.start_link(__MODULE__, {grace_ms, land},
+      name: {:via, Registry, {Siege.Registry, code}}
+    )
   end
 
-  def join(code, token, name, role) do
-    child = {__MODULE__, {code, @grace_ms}}
+  def join(code, token, name, role, land) do
+    child = {__MODULE__, {code, @grace_ms, land}}
 
     case DynamicSupervisor.start_child(Siege.Supervisor, child) do
       {:ok, pid} -> enter(pid, token, name, role)
@@ -32,10 +36,14 @@ defmodule LastKeep.Siege.Room do
   def command(pid, input), do: GenServer.call(pid, {:command, input})
 
   @impl true
-  def init(grace_ms) do
+  def init({grace_ms, land}) do
     {:ok,
-     %{game: Siege.new(:rand.uniform(1_000_000_000)), seats: %{}, next: 1, grace_ms: grace_ms},
-     grace_ms}
+     %{
+       game: Siege.new(:rand.uniform(1_000_000_000), land),
+       seats: %{},
+       next: 1,
+       grace_ms: grace_ms
+     }, grace_ms}
   end
 
   @impl true

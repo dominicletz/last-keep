@@ -96,10 +96,10 @@ defmodule LastKeep.SiegeTest do
     assert act(dash, "dash") == dash
     assert [%{dash: 2.25}] = Siege.view(dash).players
     assert [%{kind: "dash"}] = Siege.view(dash).effects
-    far = advance(dash, 150)
+    far = advance(dash, 310)
     assert far.effects == []
     assert [%{dash: t, x: x, y: y}] = Siege.view(far).players
-    assert t == 0 and x == 1198 and y == 608
+    assert t == 0 and x == 2688 and y == 1640
     blocked = match() |> move(0, -1) |> advance(80)
     assert blocked.players["1"].y >= 428
   end
@@ -230,7 +230,10 @@ defmodule LastKeep.SiegeTest do
     room = fn seed -> Siege.new(seed) |> Siege.join("1", "Ada", "ranger") end
     first = room.(42)
     second = room.(43)
-    assert Siege.view(first) == Siege.view(second)
+
+    assert Map.delete(Siege.view(first), :terrainSeed) ==
+             Map.delete(Siege.view(second), :terrainSeed)
+
     dawn = fight(first, ["strike"])
     assert dawn == fight(room.(42), ["strike"])
     refute Siege.view(dawn).lanes == Siege.view(fight(second, ["strike"])).lanes
@@ -329,5 +332,17 @@ defmodule LastKeep.SiegeTest do
     night = act(s, "start")
     assert Enum.any?(night.enemies, &(&1.kind == "boss"))
     assert fight(night, []).phase == "over"
+  end
+
+  test "the Dark Citadel sends its boss on night three" do
+    s =
+      Siege.new(15, 5)
+      |> Siege.join("1", "Ada", "knight")
+      |> hunt_hexer()
+      |> upgrade("might")
+      |> hunt_hexer()
+
+    assert s.wave == 3
+    assert Enum.any?(act(s, "start").enemies, &(&1.kind == "boss"))
   end
 end

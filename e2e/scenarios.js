@@ -3352,6 +3352,7 @@ async function keepFloorBlocks(browser) {
 }
 
 module.exports = {
+  liberateRoad,
   defendRoads,
   restartSiege,
   resumeSiege,
@@ -3410,6 +3411,11 @@ async function defendRoads(browser) {
     await guest.tap('[data-role="ranger"]')
     await guest.tap("#start-button")
     await expect(host.locator("#field")).toHaveAttribute("aria-label", /Lux ranger/)
+    await expect(guest.locator("#recall")).toHaveText("Home")
+    await guest.tap("#map-toggle")
+    await expect(guest.locator("#atlas")).toBeVisible()
+    await guest.tap("#chart", { position: { x: 70, y: 80 } })
+    await expect(guest.locator("#atlas")).toBeHidden()
     await guest.tap('[data-kind="tower"]')
     const box = await guest.locator("#field").boundingBox()
     await guest.touchscreen.tap(box.x + box.width * 0.3, box.y + (box.height * 262) / 720)
@@ -3506,5 +3512,140 @@ async function resumeSiege(browser) {
     expect(errors).toEqual([])
   } finally {
     await page.close()
+  }
+}
+
+async function walkSiegeRoad(page, kind) {
+  const waypoints = {
+    mine: { x: 1440, y: 770 },
+    village: { x: 1700, y: 545 },
+    gate: { x: 1940, y: 1050 }
+  }
+  const held = new Set()
+  const deadline = Date.now() + 25000
+  let previous
+  try {
+    while (Date.now() < deadline) {
+      const sample = await page.evaluate(kind => {
+        const { view, id } = window.__siege
+        const { x, y } = view.players.find(p => p.id === id)
+        const target = kind === "gate"
+          ? view.gates.find(g => g.id === 3)
+          : view.landmarks.find(p => p.kind === kind && p.x > 1280 && p.y > 360)
+        return { x, y, target, tick: view.tick }
+      }, kind)
+      const { x, y, tick, target } = sample
+      const goal = target || waypoints[kind]
+      const dx = goal.x - x
+      const dy = goal.y - y
+      const arrived = target && Math.hypot(dx, dy) < (kind === "gate" ? 140 : 90)
+      if (arrived && !held.size && stoppedTick(previous, sample)) return target
+      const wanted = []
+      if (!arrived) {
+        if (Math.abs(dx) > 40) wanted.push(dx > 0 ? "d" : "a")
+        if (Math.abs(dy) > 40) wanted.push(dy > 0 ? "s" : "w")
+      }
+      for (const key of held) {
+        if (!wanted.includes(key)) {
+          await page.keyboard.up(key)
+          held.delete(key)
+        }
+      }
+      for (const key of wanted) {
+        if (!held.has(key)) {
+          await page.keyboard.down(key)
+          held.add(key)
+        }
+      }
+      previous = sample
+      await page.waitForFunction(t => window.__siege.view.tick > t, tick, { timeout: 5000 })
+    }
+    throw new Error("Road to " + kind + " stalled at " + JSON.stringify(previous))
+  } finally {
+    for (const key of held) await page.keyboard.up(key)
+  }
+}
+
+async function liberateRoad(browser) {
+  const host = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+  const guest = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+  const errors = []
+  watch(host, "explorer", errors)
+  watch(guest, "defender", errors)
+  try {
+    await host.goto(gameUrl("/"))
+    await host.fill("#name", "Ada")
+    await host.click("#start-button")
+    await expect(host.locator("#horn")).toBeVisible()
+    await guest.goto(host.url())
+    await guest.fill("#name", "Lux")
+    await guest.click('[data-role="ranger"]')
+    await guest.click("#start-button")
+    await expect(host.locator("#invite")).toHaveText("Invite · 2")
+    await host.bringToFront()
+    const before = await host.evaluate(() => window.__siege.view)
+    expect(before.gates).toEqual([])
+    const mine = await walkSiegeRoad(host, "mine")
+    expect(before.landmarks.some(p => p.id === mine.id)).toBe(false)
+    expect(mine.claimed).toBe(false)
+    expect(await host.evaluate(() => window.__siege.camera.x)).toBeGreaterThan(0)
+    await expect(host.locator("#claim")).toBeVisible()
+    await host.screenshot({ path: shot("siege-mine.png") })
+    await host.keyboard.press("f")
+    await guest.waitForFunction(({ id, stone }) => {
+      const { view } = window.__siege
+      return view.stone > stone && view.landmarks.some(p => p.id === id && p.claimed)
+    }, { id: mine.id, stone: before.stone })
+    const village = await walkSiegeRoad(host, "village")
+    await expect(host.locator("#claim")).toBeVisible()
+    await host.click("#claim")
+    await guest.waitForFunction(({ id, stone }) => {
+      const { view } = window.__siege
+      return view.stone === stone && view.landmarks.some(p => p.id === id && p.claimed)
+    }, { id: village.id, stone: before.stone })
+    await host.screenshot({ path: shot("siege-outpost.png") })
+    const gate = await walkSiegeRoad(host, "gate")
+    expect(gate.hp).toBeGreaterThan(0)
+    await guest.waitForFunction(({ id, count }) => {
+      const { view } = window.__siege
+      return view.explored.length > count && view.gates.some(g => g.id === id)
+    }, { id: gate.id, count: before.explored.length })
+    await host.keyboard.press("m")
+    await expect(host.locator("#atlas")).toBeVisible()
+    await expect(host.locator("#quest")).toContainText("Survive night one")
+    await host.screenshot({ path: shot("siege-atlas.png") })
+    await host.keyboard.press("m")
+    await expect(host.locator("#atlas")).toBeHidden()
+    const tick = await host.evaluate(() => window.__siege.view.tick)
+    await host.keyboard.down("Space")
+    await host.waitForFunction(t => window.__siege.view.tick >= t + 20, tick)
+    await host.keyboard.up("Space")
+    expect(await host.evaluate(id => window.__siege.view.gates.find(g => g.id === id).hp, gate.id)).toBe(gate.hp)
+    await host.keyboard.press("b")
+    await host.waitForFunction(() => {
+      const { view, id } = window.__siege
+      const me = view.players.find(p => p.id === id)
+      return Math.hypot(me.x - 640, me.y - 360) < 150
+    })
+    await host.click("#horn")
+    await guest.keyboard.down("Space")
+    await host.keyboard.down("Space")
+    await host.waitForFunction(() => window.__siege.view.wave === 2, null, { timeout: 30000 })
+    await host.keyboard.up("Space")
+    await walkSiegeRoad(host, "gate")
+    await host.keyboard.down("Space")
+    for (const page of [host, guest]) {
+      await expect(page.locator("#progress")).toContainText("1/4")
+      const view = await page.evaluate(() => window.__siege.view)
+      expect(view.liberated).toBe(1)
+      expect(view.gates.find(g => g.id === gate.id).hp).toBe(0)
+      expect(view.lanes[gate.id].count).toBe(0)
+    }
+    await host.keyboard.up("Space")
+    await guest.keyboard.up("Space")
+    await host.screenshot({ path: shot("siege-liberated.png") })
+    expect(errors).toEqual([])
+  } finally {
+    await Promise.all([host.close(), guest.close()])
   }
 }

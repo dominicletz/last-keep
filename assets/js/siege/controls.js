@@ -1,4 +1,4 @@
-export function controls(command, choose) {
+export function controls(command, choose, map) {
   const held = new Set()
   const movement = {
     KeyW: [0, -1],
@@ -10,7 +10,7 @@ export function controls(command, choose) {
     ArrowRight: [1, 0],
     ArrowLeft: [-1, 0]
   }
-  const actions = { Space: "strike", KeyQ: "skill", KeyE: "dash", KeyR: "ultimate" }
+  const actions = { Space: "strike", KeyQ: "skill", KeyE: "dash", KeyR: "ultimate", KeyB: "recall", KeyF: "claim" }
   const builds = { Digit1: "wall", Digit2: "tower", Digit3: "repair", Escape: null }
   let direction = { x: 0, y: 0 }
   const resendMovement = () => command("move", direction)
@@ -29,6 +29,8 @@ export function controls(command, choose) {
   }
   window.addEventListener("keydown", (event) => {
     const key = event.code
+    if (key === "KeyM" && !event.repeat) return map()
+    if (key === "Escape") map(false)
     if (event.ctrlKey || event.metaKey || event.altKey || !(movement[key] || actions[key] || key in builds)) return
     event.preventDefault()
     if (event.repeat) return

@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Verify Last Keep
 
+Run `liberateRoad` and inspect the mine, outpost, atlas and liberated road screenshots. Both browsers must see the closed road. Check the touch map in `defendRoads`.
+
 Run `resumeSiege` to check held movement after a socket interruption. Compare positions on each connection separately.
 
 Run the entire suite. At `/`, `defendRoads` proves a shared wall and tower, the first clear and a night-two Hexer. `restartSiege` proves unattended defeat and reset. Inspect `tmp/verify-artifacts/siege-*.png` for touch controls, warnings and overlapping labels. The original checks below use `/classic`.

@@ -665,3 +665,7 @@ Raising the keep stakes four timber houses on the new ring. The wood and gold of
 `resumeSiege` closes a live WebSocket while the player holds D. The second connection must show a server position beyond its own initial position with only one seat. The classic west caption walk tracks progress on the initial detour and switches to westward travel if blocked. `westStep` releases input at the goal. `walkUntil` still requires a stopped position beyond x = −700 within the original deadline.
 
 The co-op and touch suites prepare the screenshot directory per test. With a suite-wide hook, the first CI runner drew ten tests and exceeded the ten-minute limit. `e2e/probe.test.js` guards individual scheduling. Listing all six shards now gives 6, 6, 6, 6, 5 and 5 tests.
+
+## 2026-12-19 Explore and liberate the five lands
+
+[LandTest](../test/last_keep/land_test.exs) clears all five lands with player commands and checks the final land from a fresh checkpoint. [SiegeChannelTest](../test/last_keep_web/channels/siege_channel_test.exs) checks signed unlocks. In [liberateRoad](../e2e/scenarios.js), two browsers share a newly discovered mine, reclaim a village, test the seal before night one and confirm a destroyed gate has no incoming raid. The touch player in defendRoads sets a waypoint before building.

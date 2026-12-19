@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Playtest Last Keep
 
+At `/`, split the party between scouting and defense. Have one player mine and another reclaim a village. Check whether each can find a gate, understand its seal and return in time to defend. Clear all four roads and verify Continue in a new room.
+
 Hold a movement key through a short connection loss. Check that the same hero resumes moving and stops on release.
 
 At `/`, have a knight and ranger split the two opening roads. After the clear, ask one player to collect the chest while the other prepares for the Hexer. Record whether each player understood the beam and could explain why the keep took damage. The five-role harness below targets `/classic`.

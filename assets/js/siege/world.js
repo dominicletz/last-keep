@@ -1,10 +1,10 @@
-import { paintValley, defense } from "./valley.js"
+import { camera, ground, landmarks } from "./terrain.js"
+import { defense } from "./valley.js"
 import { figure, figureHeight, portrait } from "./actors.js"
 
 export { portrait }
 
 const scenes = new WeakMap()
-let valley
 const tau = Math.PI * 2
 
 function oval(ctx, x, y, w, h, fill, line, width = 2) {
@@ -67,7 +67,9 @@ function fire(ctx, x, y, t) {
   }
   box(ctx, "#fff8c0", x - 2, y - 8, 6, 9)
 }
-function atmosphere(ctx, t, night, hp) {
+function atmosphere(ctx, t, night, hp, view, land) {
+  ctx.save()
+  ctx.translate(view.x, view.y)
   if (night) box(ctx, "#10164b9e", 0, 0, 1280, 720)
   else {
     light(ctx, 305, 128, 536, "#ffed9325")
@@ -77,6 +79,7 @@ function atmosphere(ctx, t, night, hp) {
   shade.addColorStop(0, "#09072700")
   shade.addColorStop(1, night ? "#0b0821ce" : "#0b192091")
   box(ctx, shade, 0, 0, 1280, 720)
+  ctx.restore()
   if (night) {
     light(ctx, 640, 343, 170, "#ffae535e")
     for (const [x, y] of [
@@ -92,32 +95,52 @@ function atmosphere(ctx, t, night, hp) {
   if (hp < 0.55) fire(ctx, 576, 315, t)
   if (hp < 0.3) fire(ctx, 689, 311, t)
   pennon(ctx, t)
+  ctx.save()
+  ctx.translate(view.x, view.y)
   for (let i = 0; i < 65; i++) {
     const x = (i * 369.8 + Math.sin(i + t * 0.0015) * 14) % 1280
     const y = (i * 197.9 + 720 - ((t * (0.004 + (i % 4) * 0.002)) % 720)) % 720
+    if (land === 2 || land === 4) {
+      const falling = (i * 229.47 + t * (land === 2 ? 0.049 : 0.47)) % 720
+      if (land === 2) box(ctx, "#ffffffe0", x, falling, 4, 4)
+      else box(ctx, "#bde7fb66", x, falling, 2, 17)
+      continue
+    }
     const pulse = Math.sin(t * 0.002 + i * 35)
     if (pulse < 0) continue
     ctx.globalAlpha = pulse
+    if (land === 3 || land === 5) {
+      light(ctx, x, y, 14, land === 3 ? "#ff3e1aee" : "#c535eddd")
+      box(ctx, land === 3 ? "#ffae46" : "#ff8bff", x, y, 4, 4)
+      continue
+    }
     if (night) light(ctx, x, y, 9, "#d4ff5988")
     box(ctx, night ? "#faff8a" : "#fffeb3", x, y, 3, 3)
   }
-  ctx.globalAlpha = 1
+  ctx.restore()
 }
 
-function gate(ctx, { x, y, count }, t, build) {
+function warning(ctx, { x, y, count }, t, build) {
   if (!count) return
   const dx = x < 640 ? 1 : -1
-  const dy = y < 360 ? 1 : -1
-  light(ctx, x, y, 88, "#ec333695")
   const pulse = Math.sin(t * 0.004)
-  oval(ctx, x, y, 34, 21, "#2f102b", "#711f36", 6)
-  oval(ctx, x, y, 33 + pulse * 3, 20 + pulse * 2, null, "#ff7653", 3)
-  oval(ctx, x, y, 28, 16, null, "#c4204b", 2)
-  for (let i = 0; i < 16; i++) {
-    const a = t * 0.001 + (i * tau) / 16
-    const height = (t * 0.027 + i * 19) % 46
-    box(ctx, height < 20 ? "#ff4924" : "#ffcc7c", x + Math.cos(a) * 28, y + Math.sin(a) * 17 - height, 3, 4)
+  light(ctx, x, y, 60, "#ef49197a")
+  oval(ctx, x, y + 2, 22, 6, "#29152999")
+  box(ctx, "#291529", x - 3, y - 59, 7, 63)
+  box(ctx, "#cc8857", x - 1, y - 59, 3, 61)
+  box(ctx, "#ffde87", x - 4, y - 61, 9, 7)
+  for (let j = 0; j < 20; j++) {
+    const u = x + dx * (3 + 2 * j)
+    const v = y - 49 + Math.sin(j * 0.36 - t * 0.008) * 3
+    const h = j > 12 ? 22 - 2 * (j - 12) : 22
+    box(ctx, "#59162a", u, v - 1, 2, h + 4)
+    box(ctx, j < 8 ? "#be242c" : "#ea4934", u, v, 2, h)
+    box(ctx, "#ef9938", u, v, 2, 2)
   }
+  const glyphX = x + dx * 19
+  box(ctx, "#ffe7be", glyphX - 6, y - 42, 13, 9)
+  box(ctx, "#ffe7be", glyphX - 4, y - 33, 9, 3)
+  for (const delta of [-4, 2]) box(ctx, "#5a1024", glyphX + delta, y - 39, 3, 3)
   if (build) {
     ctx.save()
     ctx.translate(x, y)
@@ -137,8 +160,8 @@ function gate(ctx, { x, y, count }, t, build) {
     }
     ctx.restore()
   }
-  const px = x - dx * 14,
-    py = y - dy * 42
+  const px = x,
+    py = y + 24
   box(ctx, "#281825", px - 32, py - 15, 64, 30)
   box(ctx, "#d74738", px - 30, py - 13, 60, 26)
   box(ctx, "#791d32", px - 28, py - 11, 56, 22)
@@ -278,9 +301,11 @@ function actor(ctx, entity, scene, mine, t, night) {
   }
 }
 
-function nameplates(ctx, players, myId, t) {
+function nameplates(ctx, players, myId, t, view) {
   const taken = []
-  const living = players.filter((p) => p.hp > 0)
+  const living = players.filter(
+    (p) => p.hp > 0 && p.x >= view.x && p.x <= view.x + 1280 && p.y > view.y && p.y < view.y + 740
+  )
   const priority = living.sort((a, b) => Number(b.id === myId) - Number(a.id === myId))
   for (const hero of priority) {
     const mine = hero.id === myId
@@ -289,8 +314,8 @@ function nameplates(ctx, players, myId, t) {
     ctx.font = "bold 16px 'Trebuchet MS', sans-serif"
     const width = Math.min(145, Math.max(64, ctx.measureText(hero.name).width))
     const free = (y) =>
-      y >= 89 &&
-      y <= 606 &&
+      y >= view.y + 89 &&
+      y <= view.y + 606 &&
       !taken.some((rect) => Math.abs(y - rect.y) < 37 && Math.abs(x - rect.x) < (width + rect.width) / 2 + 6)
     let y = top - 22
     let row = 0
@@ -363,17 +388,23 @@ function effect(ctx, fx, p) {
   ctx.restore()
 }
 
+export function landPainting(ctx) {
+  return scenes.get(ctx)?.ground
+}
+
 export function draw(ctx, state, myId, timeMs, hoverSiteId, chosen) {
-  if (!valley) valley = paintValley()
   if (!scenes.has(ctx)) scenes.set(ctx, { actors: new Map(), effects: new Map() })
   const scene = scenes.get(ctx)
-  const night = state.phase !== "build"
+  const night = state.phase === "night" || state.phase === "over"
   const t = timeMs
   ctx.save()
   ctx.imageSmoothingEnabled = false
-  ctx.drawImage(valley, 0, 0, 1280, 720)
-  atmosphere(ctx, t, night, state.hp / state.maxHp)
-  for (const lane of state.lanes) gate(ctx, lane, t, !night)
+  const view = camera(state.players.find((p) => p.id === myId))
+  ctx.translate(-view.x, -view.y)
+  ground(ctx, scene, state, view)
+  atmosphere(ctx, t, night, state.hp / state.maxHp, view, state.land)
+  landmarks(ctx, state, t, view, { light, label, oval, box, hpBar })
+  for (const lane of state.lanes) warning(ctx, lane, t, !night)
   for (const site of state.sites) pad(ctx, site, hoverSiteId === site.id, t, night, chosen)
   if (state.cache) chest(ctx, state.cache, t)
   for (const enemy of state.enemies) if (enemy.kind === "hexer") hexWarning(ctx, enemy, t)
@@ -385,7 +416,7 @@ export function draw(ctx, state, myId, timeMs, hoverSiteId, chosen) {
   }
   const hero = state.players.find((p) => p.id === myId)
   if (hero) actor(ctx, hero, scene, true, t, night)
-  nameplates(ctx, state.players, myId, t)
+  nameplates(ctx, state.players, myId, t, view)
   scene.actors = scene.next
   if (state.tick < scene.tick) scene.effects.clear()
   scene.tick = state.tick
@@ -398,4 +429,5 @@ export function draw(ctx, state, myId, timeMs, hoverSiteId, chosen) {
     else if (!state.effects.some((active) => active.id === id)) scene.effects.delete(id)
   }
   ctx.restore()
+  return view
 }

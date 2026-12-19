@@ -149,6 +149,7 @@ The interaction graph is [`docs/GAME-INTERACTIONS.md`](../docs/GAME-INTERACTIONS
 | LK-143 | First three nights | gameplay | high | Scout warnings pointed to unrelated approaches. [ApproachesTest](../test/last_keep/game/approaches_test.exs) checks both nights and a portal break. [twoPlayerNight](../e2e/scenarios.js) checks the combined warnings at dusk. | done for nights two and three |
 | LK-144 | [Production smoke](https://github.com/dominicletz/last-keep/actions/runs/50395036242) | verification | high | A last step across a chunk boundary left the test comparing 9 discoveries with 12 marks. [readTheMap](../e2e/scenarios.js) and its [snapshot check](../e2e/probe.test.js) now require both counts from the same stopped view. | done |
 | LK-145 | Four roads | gameplay | high | A stationary knight could survive three nights by holding Strike. [SiegeTest](../test/last_keep/siege_test.exs) checks standing attacks, Hexer targets and a moving knight reaching the first boss. [defendRoads and restartSiege](../e2e/scenarios.js) cover the shared economy, reward, threat and defeat. | done |
+| LK-146 | The five lands | gameplay | P0 | The party had no reason to leave the keep and no way to finish a land. [LandTest](../test/last_keep/land_test.exs) completes the campaign, [liberateRoad](../e2e/scenarios.js) shares discoveries and closes a road, and [SiegeChannelTest](../test/last_keep_web/channels/siege_channel_test.exs) verifies the next starting land. | done |
 
 ## Fidelity
 
