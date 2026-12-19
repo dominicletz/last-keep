@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Playtest Last Keep
 
+Hold a movement key through a short connection loss. Check that the same hero resumes moving and stops on release.
+
 At `/`, have a knight and ranger split the two opening roads. After the clear, ask one player to collect the chest while the other prepares for the Hexer. Record whether each player understood the beam and could explain why the keep took damage. The five-role harness below targets `/classic`.
 
 On nights two and three, record the scout's warning before anyone intercepts the pack. Have the builder name the approach they plan to defend. Compare the warning with the first yard crossing, record any pursuit that diverted the pack, and check whether the wall bought time. If the party breaks a portal in daylight, check the revised labels before dusk.

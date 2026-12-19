@@ -12,7 +12,12 @@ export function controls(command, choose) {
   }
   const actions = { Space: "strike", KeyQ: "skill", KeyE: "dash", KeyR: "ultimate" }
   const builds = { Digit1: "wall", Digit2: "tower", Digit3: "repair", Escape: null }
-  const move = (x, y) => command("move", { x, y })
+  let direction = { x: 0, y: 0 }
+  const resendMovement = () => command("move", direction)
+  function move(x, y) {
+    direction = { x, y }
+    resendMovement()
+  }
   function keyboardMove() {
     let x = 0,
       y = 0
@@ -51,8 +56,9 @@ export function controls(command, choose) {
       if (!event.detail) command(name)
     }
   }
+  const striking = () => held.has("touch") || held.has("Space")
   setInterval(() => {
-    if (held.has("touch") || held.has("Space")) command("strike")
+    if (striking()) command("strike")
   }, 50)
   const stick = document.querySelector("#stick")
   function steer(event) {
@@ -77,5 +83,5 @@ export function controls(command, choose) {
     held.clear()
     move(0, 0)
   })
-  return () => held.has("touch") || held.has("Space")
+  return { striking, resendMovement }
 }

@@ -120,4 +120,16 @@ async function walkLoop({ step, tap, settle, pause, done, expired }) {
   return { ok: false, last }
 }
 
-module.exports = { axes, keysFor, walkHitsKeep, noteNorth, noteProgress, stoppedTick, settleFields, walkLoop }
+const westHeadings = [["KeyA", "KeyW"], ["KeyA"], ["KeyW"], ["KeyS", "KeyA"]]
+
+function westStep(mark, { x, y }, now) {
+  if (x < -700) return { mark, keys: [] }
+  if (!mark?.west && x > -180 && y > -180) {
+    const north = noteProgress(mark?.north, -y, now)
+    if (north.action === "hold") return { mark: { north: north.mark }, keys: ["KeyW", "KeyD"] }
+  }
+  const { mark: west } = noteProgress(mark?.west, -x, now)
+  return { mark: { west }, keys: westHeadings[west.heading % westHeadings.length] }
+}
+
+module.exports = { westStep, axes, keysFor, walkHitsKeep, noteNorth, noteProgress, stoppedTick, settleFields, walkLoop }

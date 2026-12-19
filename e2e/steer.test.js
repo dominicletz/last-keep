@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict")
 const { test } = require("node:test")
 const { keepSolid, keysAround } = require("../assets/js/input.js")
-const { axes, keysFor, settleFields, stoppedTick, walkHitsKeep, noteNorth, noteProgress, walkLoop } = require("./steer")
+const { westStep, axes, keysFor, settleFields, stoppedTick, walkHitsKeep, noteNorth, noteProgress, walkLoop } = require("./steer")
 
 const SPEED = 155
 const DT = 0.05
@@ -241,4 +241,18 @@ test("a walk that cannot arrive returns the last pose when the deadline passes",
   const result = await simWalk(sim, 10_000, 18, 2_000)
   assert.equal(result.ok, false)
   assert.ok(result.last.x > 0)
+})
+
+test("the west caption walk leaves a blocked north leg and stays west past the houses", () => {
+  const blocked = { x: 90, y: -120 }
+  const start = westStep(null, blocked, 0)
+  assert.equal(axes(start.keys).x, 0)
+  const west = westStep(start.mark, blocked, 701)
+  assert.ok(axes(west.keys).x < 0)
+  const stalled = westStep(west.mark, blocked, 1500)
+  assert.ok(axes(stalled.keys).y > 0)
+  const clear = westStep(stalled.mark, { x: -340, y: -150 }, 1600)
+  assert.ok(axes(clear.keys).x < 0)
+  assert.ok(axes(westStep(null, { x: -600, y: -100 }, 0).keys).x < 0)
+  assert.deepEqual(westStep(clear.mark, { x: -749, y: -189.7 }, 1800).keys, [])
 })

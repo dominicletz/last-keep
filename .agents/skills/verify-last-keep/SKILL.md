@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Verify Last Keep
 
+Run `resumeSiege` to check held movement after a socket interruption. Compare positions on each connection separately.
+
 Run the entire suite. At `/`, `defendRoads` proves a shared wall and tower, the first clear and a night-two Hexer. `restartSiege` proves unattended defeat and reset. Inspect `tmp/verify-artifacts/siege-*.png` for touch controls, warnings and overlapping labels. The original checks below use `/classic`.
 
 This is the definition of done. `mix test` does not replace it. A passing run that only counts meshes, or that never clicks, is not done. Run the Playwright suite against the server you changed. After a deploy, run the same suite with `BASE_URL` set to the live origin.

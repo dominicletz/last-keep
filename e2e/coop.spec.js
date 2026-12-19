@@ -1,5 +1,5 @@
 const { test } = require("@playwright/test")
-const { defendRoads, restartSiege, captionsClearTheBuilds, createKeepsThePage, chopThePine, classSelect, exploreLand, hd2dFlag, heroSilhouettes, holdTheLand, joinFromForm, keepFloorBlocks, matchPaintsWithoutARead, meetTheHermit, oneSeat, paradeShowsEveryKind, pictureGrade, portraitHero, prepareProof, raiseNeedsTheKeep, readTheMap, scoreList, shotsDoNotGrowGeometries, sixSeatMatch, squarePixels, takeTheShrine, theFirstMenuFrameWaitsForNoSheet, theFogEdgeIsNotAFlatFill, townGrows, twoPlayerNight, wakeTheCamp } = require("./scenarios")
+const { defendRoads, restartSiege, resumeSiege, captionsClearTheBuilds, createKeepsThePage, chopThePine, classSelect, exploreLand, hd2dFlag, heroSilhouettes, holdTheLand, joinFromForm, keepFloorBlocks, matchPaintsWithoutARead, meetTheHermit, oneSeat, paradeShowsEveryKind, pictureGrade, portraitHero, prepareProof, raiseNeedsTheKeep, readTheMap, scoreList, shotsDoNotGrowGeometries, sixSeatMatch, squarePixels, takeTheShrine, theFirstMenuFrameWaitsForNoSheet, theFogEdgeIsNotAFlatFill, townGrows, twoPlayerNight, wakeTheCamp } = require("./scenarios")
 
 test.beforeAll(prepareProof)
 test.use({ viewport: { width: 1280, height: 800 } })
@@ -134,4 +134,8 @@ test("the new keep shares road defenses and rewards each survivor", async ({ bro
 
 test("the new keep falls unattended and the same party can restart", async ({ browser }) => {
   await restartSiege(browser)
+})
+
+test("the new keep resumes held movement on reconnect", async ({ browser }) => {
+  await resumeSiege(browser)
 })

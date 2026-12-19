@@ -3,7 +3,7 @@ const { lowContext } = require("./low_tier")
 const { joinTogether, rosterReady } = require("./roster")
 const { SPRITE_HEIGHT, cardSpan, projectBox, sheetHeroHeight } = require("./screen")
 const { settledHolds } = require("./settled")
-const { noteNorth, noteProgress, settleFields, stoppedTick, walkLoop } = require("./steer")
+const { noteNorth, noteProgress, westStep, settleFields, stoppedTick, walkLoop } = require("./steer")
 const fs = require("fs")
 const path = require("path")
 const { inflateSync } = require("node:zlib")
@@ -1592,15 +1592,7 @@ async function assertFarCaptions(page) {
       }
     })
   }
-  let bestX = Infinity
-  let westSince = Date.now()
-  let westSpin = 0
-  const westHeadings = [
-    ["KeyA", "KeyW"],
-    ["KeyA"],
-    ["KeyW"],
-    ["KeyS", "KeyA"]
-  ]
+  let west = null
   await walkUntil(page, {
     timeout: 20_000,
     label: "west caption",
@@ -1610,22 +1602,10 @@ async function assertFarCaptions(page) {
         const self = window.__lastKeep.self
         return self ? { x: self.x, y: self.y } : null
       })
-      if (me && me.y > -180 && westSpin === 0) {
-        // Due west from the east yard meets a house. Step south of that ring, then west.
-        await holdCodes(current, ["KeyW", "KeyD"])
-        return me
-      }
-      if (me) {
-        if (me.x < bestX - 4) {
-          bestX = me.x
-          westSince = Date.now()
-          westSpin = 0
-        } else if (Date.now() - westSince > 700) {
-          westSpin = (westSpin + 1) % westHeadings.length
-          westSince = Date.now()
-        }
-      }
-      await holdCodes(current, westHeadings[westSpin])
+      if (!me) return null
+      const step = westStep(west, me, Date.now())
+      west = step.mark
+      await holdCodes(current, step.keys)
       return me
     }
   })
@@ -3374,6 +3354,7 @@ async function keepFloorBlocks(browser) {
 module.exports = {
   defendRoads,
   restartSiege,
+  resumeSiege,
   keepFloorBlocks,
   createKeepsThePage,
   liveSmoke,
@@ -3487,6 +3468,41 @@ async function restartSiege(browser) {
     await expect(page.locator("#stock")).toHaveText("12 timber")
     await expect(page.locator("#horn")).toBeVisible()
     await expect(page.locator("#field")).toHaveAttribute("aria-label", /Mage mage · 0 enemies/)
+    expect(errors).toEqual([])
+  } finally {
+    await page.close()
+  }
+}
+
+async function resumeSiege(browser) {
+  const page = await browser.newPage()
+  const errors = []
+  watch(page, "returning knight", errors)
+  try {
+    const sessions = []
+    await page.routeWebSocket(/:\/\/[^/]+\/socket\/websocket\?/, socket => {
+      const session = { socket }
+      sessions.push(session)
+      const server = socket.connectToServer()
+      server.onMessage(data => {
+        const [, , topic, event, body] = JSON.parse(data)
+        if (topic.startsWith("siege:")) {
+          if (event === "phx_reply" && body.response?.state) session.start = body.response.state.players[0].x
+          if (event === "state") session.x = body.players[0].x
+        }
+        socket.send(data)
+      })
+    })
+    await page.goto(gameUrl("/"))
+    await page.click("#start-button")
+    await expect(page.locator("#horn")).toBeVisible()
+    await page.keyboard.down("d")
+    const moving = index => sessions[index]?.x > sessions[index]?.start
+    await expect.poll(() => moving(0)).toBe(true)
+    await sessions[0].socket.close({ code: 4001 })
+    await expect.poll(() => moving(1)).toBe(true)
+    await page.keyboard.up("d")
+    await expect(page.locator("#invite")).toHaveText("Invite · 1")
     expect(errors).toEqual([])
   } finally {
     await page.close()

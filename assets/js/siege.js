@@ -20,7 +20,7 @@ let role,
   last,
   received,
   connected = false
-let striking,
+let input,
   chosen,
   hover,
   tip,
@@ -182,7 +182,7 @@ function frame(now) {
           }
         : state
     draw(context, scene, id, now, hover, chosen)
-    if (striking() && scene.phase !== "over") {
+    if (input.striking() && scene.phase !== "over") {
       const me = scene.players.find((p) => p.id === id)
       if (me?.hp) {
         context.save()
@@ -231,7 +231,9 @@ function enter(code, seat) {
         if (!document.body.dataset.code) history.pushState({}, "", "/play/" + code)
         $("#menu").hidden = true
         $("#match").hidden = false
-        striking = controls(command, choose)
+        input = controls(command, choose)
+      } else {
+        input.resendMovement()
       }
       update(reply.state)
     })

@@ -659,3 +659,7 @@ Raising the keep stakes four timber houses on the new ring. The wood and gold of
 `defendRoads` creates a room at `/`, joins a touch player via `/play/`, spends one shared timber supply on two sites and clears the first night. It checks private upgrade points, the dawn chest prompt, the second-night Hexer and reconnect. `restartSiege` verifies an unattended loss and the next run. See [the scenarios](../e2e/scenarios.js).
 
 [SiegeTest](../test/last_keep/siege_test.exs) compares stationary attacks across the four approach rotations and follows an active knight to the first boss. The existing browser scenarios enter through `/classic` and keep their original assertions.
+
+## 2026-12-19 Movement across interruptions
+
+`resumeSiege` closes a live WebSocket while the player holds D. The second connection must show a server position beyond its own initial position with only one seat. The classic west caption walk tracks progress on the initial detour and switches to westward travel if blocked. `westStep` releases input at the goal. `walkUntil` still requires a stopped position beyond x = −700 within the original deadline.
