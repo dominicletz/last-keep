@@ -1,5 +1,21 @@
 # Game interactions
 
+## The five lands
+
+[Land](../lib/last_keep/siege/land.ex) places four gates and sixteen landmarks around the keep. Each hero reveals terrain for everyone. The first day lasts until the party sounds the horn. Home returns a hero to the keep and takes four seconds to recharge.
+
+| Discovery | Party effect |
+| --- | --- |
+| Mine | Collect two stone once. |
+| Village | Spend two stone to establish an outpost, reveal its gate and earn two timber each dawn. |
+| Ruin | Give each current hero an upgrade point. |
+| Shrine | Restore everyone to full health and repair up to 80 keep health. |
+| Gate | After night one, Strike within 165 units. Each nonlethal hit costs ten health. Breaking a gate redirects future attacks and adds a wolf to a surviving road. By day it also buys twelve seconds. |
+
+The fourth gate needs an outpost and two successful defenses. Breaking it clears the land. Traveling keeps hero upgrades and starts a fresh settlement. The browser saves a signed unlock for starting a new room on the next land. Defeat retries the current land.
+
+Greenlands introduces the four roads. Frostlands adds wolves, Ashlands brings ogres earlier, Drowned Kingdom doubles timber from kills and Dark Citadel brings a boss every third night. Destroying its final gate completes the campaign.
+
 ## Four roads
 
 The [simulation](../lib/last_keep/siege.ex) owns movement, combat and purchases. A room runs at 20 ticks per second. Its raid plan drives the red gate counts and the enemies that enter. Everyone sees the same four sites. Each hero controls their own upgrades.

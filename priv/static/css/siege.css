@@ -429,3 +429,151 @@ b {
 #perks button {
   border-color: var(--gold);
 }
+#continue {
+  margin: 14px auto 0;
+  width: 100%;
+  color: var(--gold);
+}
+#stores {
+  display: grid;
+  line-height: 1.15;
+  padding: 0.28em 0.8em;
+}
+#stone {
+  color: #b4d2ec;
+  font-size: 0.86em;
+}
+#progress {
+  margin-left: 0.3em;
+}
+#compass {
+  color: var(--gold);
+}
+#travel {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+}
+#map-toggle {
+  padding: 0.18em;
+  position: relative;
+}
+#map-toggle span {
+  position: absolute;
+  bottom: 0.15em;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.77em;
+  text-shadow: 1px 1px 3px #000;
+  background: #071322af;
+  padding: 0 0.45em;
+}
+#mini {
+  display: block;
+  width: 6em;
+  height: 3.75em;
+  image-rendering: pixelated;
+}
+#recall {
+  width: 6.4em;
+}
+#claim {
+  position: absolute;
+  bottom: 15%;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--gold);
+  border: 2px solid var(--gold);
+  white-space: nowrap;
+}
+#atlas {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 59%;
+  background: #081528fa;
+  border: 2px solid #b99458;
+  box-shadow: 0 12px 80px #02070f;
+  padding: 0.6em 1em;
+  text-align: center;
+  z-index: 2;
+}
+#atlas > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#atlas h2 {
+  font-size: 1.35em;
+}
+#close-map {
+  padding: 0.25em 0.6em;
+}
+#chart {
+  display: block;
+  width: 100%;
+  border: 1px solid #887455;
+  margin: 0.45em 0;
+}
+#atlas p {
+  font-size: 0.9em;
+  line-height: 1.45;
+}
+#quest {
+  color: var(--gold);
+}
+#match:has(#end:not([hidden])) footer {
+  visibility: hidden;
+}
+@media (pointer: coarse), (max-width: 950px) {
+  #match {
+    font-size: min(1.7vw, 3.55dvh);
+  }
+  #match #map-toggle {
+    padding: 0.12em;
+  }
+  #match #mini {
+    width: 4.7em;
+    height: 3em;
+  }
+  #match #recall {
+    width: 5.7em;
+  }
+  #match #close-map {
+    padding: 0.15em 0.55em;
+    min-height: 0;
+  }
+  #land {
+    font-size: 0.9em;
+  }
+  #atlas {
+    width: 61%;
+  }
+  #notice {
+    font-size: 0.88em;
+  }
+  #match header {
+    gap: 0.22em;
+  }
+  #match header > * {
+    padding: 0.35em;
+  }
+  #match #compass {
+    display: grid;
+    padding: 0.15em 0.4em;
+  }
+  #match #compass b {
+    margin: 0;
+  }
+  #match #clock {
+    letter-spacing: 0;
+    padding: 0.1em;
+  }
+  #match #stores {
+    padding: 0.1em 0.3em;
+  }
+  #match footer button {
+    padding: 0.55em 0.38em;
+  }
+}

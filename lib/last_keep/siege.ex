@@ -4,9 +4,10 @@ defmodule LastKeep.Siege do
   The same ordered raid plan drives the warning flags and the actual spawns.
   """
 
+  alias LastKeep.Siege.Land
   @hz 20
   @keep %{x: 640, y: 360}
-  @gates [%{x: 128, y: 164}, %{x: 1152, y: 164}, %{x: 128, y: 556}, %{x: 1152, y: 556}]
+  @entries [%{x: 128, y: 164}, %{x: 1152, y: 164}, %{x: 128, y: 556}, %{x: 1152, y: 556}]
   @roles %{"knight" => 180, "ranger" => 110, "mage" => 100}
   @monsters %{
     "hexer" => %{hp: 66, speed: 4, damage: 32},
@@ -18,9 +19,13 @@ defmodule LastKeep.Siege do
   @defenses %{"wall" => {4, 200}, "tower" => {8, 100}}
   @actions %{"strike" => :strike, "skill" => :skill, "ultimate" => :ultimate, "dash" => :dash}
 
-  def new(seed \\ 0) when is_integer(seed) do
+  def new(seed \\ 0) do
+    new(seed, 1)
+  end
+
+  def new(seed, index) when is_integer(seed) and index in 1..5 do
     sites =
-      for {gate, id} <- Enum.with_index(@gates) do
+      for {gate, id} <- Enum.with_index(@entries) do
         %{
           id: id,
           x: div(640 + gate.x, 2),
@@ -48,9 +53,10 @@ defmodule LastKeep.Siege do
       sequence: 0,
       seed: seed,
       cache: nil,
-      plan: raid(1, seed),
+      plan: raid(1, seed, index),
       elapsed: 0
     }
+    |> Map.merge(Land.new(seed, index))
   end
 
   def join(state, id, name, role)
@@ -79,6 +85,7 @@ defmodule LastKeep.Siege do
       skill: 0,
       ultimate: 0,
       dash: 0,
+      recall: 0,
       revive: 0
     }
 
@@ -98,7 +105,7 @@ defmodule LastKeep.Siege do
           |> Map.drop([:dx, :dy, :revive, :slot])
           |> Map.merge(%{reach: reach, canHaste: upgrade(hero, "haste") != nil})
 
-        Enum.reduce(Map.values(@actions), public, fn key, acc ->
+        Enum.reduce([:recall | Map.values(@actions)], public, fn key, acc ->
           Map.put(acc, key, max(0, hero[key] - state.tick) / @hz)
         end)
       end
@@ -106,10 +113,11 @@ defmodule LastKeep.Siege do
     counts = Enum.frequencies_by(state.plan, & &1.lane)
 
     lanes =
-      for {gate, i} <- Enum.with_index(@gates), do: Map.put(gate, :count, Map.get(counts, i, 0))
+      for {gate, i} <- Enum.with_index(@entries), do: Map.put(gate, :count, Map.get(counts, i, 0))
 
     state
     |> Map.take([:tick, :phase, :wave, :hp, :maxHp, :wood, :kills, :cache])
+    |> Map.merge(Land.view(state))
     |> Map.merge(%{
       time: ceil(state.time / @hz),
       players: players,
@@ -127,12 +135,24 @@ defmodule LastKeep.Siege do
     end
   end
 
-  defp act(%{phase: "over"} = state, _, %{"action" => "restart"}) do
-    fresh = %{new(state.seed + 1) | tick: state.tick, sequence: state.sequence}
+  defp act(%{phase: "won", land: land} = state, _, %{"action" => "next"}) when land < 5 do
+    fresh = %{new(state.seed + 1, land + 1) | tick: state.tick, sequence: state.sequence}
+
+    Enum.reduce(state.players, fresh, fn {id, hero}, s ->
+      s = join(s, id, hero.name, hero.role)
+      carried = Map.take(hero, [:might, :haste, :vigor, :points, :maxHp])
+      update_in(s.players[id], fn p -> Map.merge(%{p | hp: hero.maxHp}, carried) end)
+    end)
+  end
+
+  defp act(state, _, %{"action" => "restart"})
+       when state.phase == "over" or (state.phase == "won" and state.land == 5) do
+    index = if state.phase == "won", do: 1, else: state.land
+    fresh = %{new(state.seed + 1, index) | tick: state.tick, sequence: state.sequence}
     Enum.reduce(state.players, fresh, fn {id, hero}, s -> join(s, id, hero.name, hero.role) end)
   end
 
-  defp act(%{phase: "over"} = state, _, _), do: state
+  defp act(%{phase: phase} = state, _, _) when phase in ["over", "won"], do: state
 
   defp act(state, p, %{"action" => "move", "x" => x, "y" => y})
        when is_number(x) and is_number(y) and abs(x) <= 1 and abs(y) <= 1 do
@@ -141,6 +161,13 @@ defmodule LastKeep.Siege do
   end
 
   defp act(state, %{hp: 0}, _), do: state
+  defp act(state, p, %{"action" => "claim"}), do: Land.claim(state, p)
+
+  defp act(state, p, %{"action" => "recall"}) when state.tick >= p.recall do
+    home = %{p | x: 640, y: 455, dx: 0, dy: 0, recall: state.tick + 4 * @hz}
+    state |> put_in([:players, p.id], home) |> effect("dash", p, home, 0)
+  end
+
   defp act(%{phase: "build"} = state, _, %{"action" => "start"}), do: start(state)
 
   defp act(state, %{points: points} = p, %{"action" => "upgrade", "kind" => choice})
@@ -174,12 +201,36 @@ defmodule LastKeep.Siege do
 
   defp act(%{phase: "build"} = state, _, %{"action" => "ultimate"}), do: state
 
+  defp act(state, p, %{"action" => "strike"}) when state.wave > 1 and p.strike <= state.tick do
+    case nearest(Enum.filter(state.gates, &(&1.hp > 0)), p, 165) do
+      nil -> cast(state, p, :strike)
+      gate -> if Land.sealed?(state), do: state, else: siege_gate(state, p, gate)
+    end
+  end
+
   defp act(state, p, %{"action" => name}) when is_map_key(@actions, name) do
     action = @actions[name]
     if p[action] <= state.tick, do: cast(state, p, action), else: state
   end
 
   defp act(state, _, _), do: state
+
+  defp siege_gate(state, p, gate) do
+    {_, interval, kind, base, _, _} = attack(p.role, :strike)
+    amount = min(gate.hp, round(base * (1 + 0.15 * p.might)))
+    struck = %{gate | hp: gate.hp - amount}
+
+    state =
+      %{state | gates: List.replace_at(state.gates, gate.id, struck)}
+      |> cooldown(p, :strike, interval)
+      |> effect(kind, p, gate, amount)
+
+    if struck.hp == 0 do
+      state |> effect("burst", gate, gate, 0) |> Land.break_gate()
+    else
+      state |> effect("hex", gate, p, 10) |> damage(state.players[p.id], 10)
+    end
+  end
 
   defp upgrade(p, "might"), do: %{p | might: p.might + 1}
   defp upgrade(p, "vigor"), do: %{p | vigor: p.vigor + 1, maxHp: p.maxHp + 40, hp: p.hp + 40}
@@ -204,6 +255,7 @@ defmodule LastKeep.Siege do
 
     state
     |> put_in([:players, p.id], dest)
+    |> Map.update!(:explored, &Land.reveal(&1, dest))
     |> cooldown(p, :dash, 45)
     |> effect("dash", p, dest, 0)
   end
@@ -283,7 +335,7 @@ defmodule LastKeep.Siege do
         state
         | enemies: Enum.reject(state.enemies, &(&1.id == target.id)),
           kills: state.kills + 1,
-          wood: state.wood + 1
+          wood: state.wood + if(state.land == 4, do: 2, else: 1)
       }
     else
       remaining = %{
@@ -317,11 +369,12 @@ defmodule LastKeep.Siege do
     tick = state.tick + 1
     state = %{state | tick: tick, effects: Enum.filter(state.effects, &(&1.until > tick))}
 
-    if state.phase == "over" do
+    if state.phase in ["over", "won"] do
       state
     else
       players = Map.new(state.players, fn {id, p} -> {id, walk(p, tick)} end)
-      %{state | players: players} |> collect() |> advance()
+      explored = Land.explore(state.explored, players, state.players)
+      %{state | players: players, explored: explored} |> collect() |> advance()
     end
   end
 
@@ -342,8 +395,8 @@ defmodule LastKeep.Siege do
   defp move(p, dx, dy, speed) do
     candidate = %{
       p
-      | x: min(1198, max(82, p.x + dx * speed)),
-        y: min(608, max(112, p.y + dy * speed))
+      | x: min(2688, max(-1408, p.x + dx * speed)),
+        y: min(1640, max(-920, p.y + dy * speed))
     }
 
     if distance(candidate, @keep) < 68 do
@@ -385,19 +438,19 @@ defmodule LastKeep.Siege do
       | wave: wave,
         phase: "build",
         time: 12 * @hz,
-        wood: state.wood + 4,
+        wood: state.wood + 4 + Land.income(state),
         cache: cache(wave, state.seed),
-        plan: raid(wave, state.seed),
+        plan: Land.redirect(raid(wave, state.seed, state.land), state.gates),
         players: players
     }
   end
 
   defp cache(wave, seed) do
-    gate = Enum.at(@gates, :erlang.phash2({seed, wave, :cache}, 4))
+    gate = Enum.at(@entries, :erlang.phash2({seed, wave, :cache}, 4))
     %{x: round(0.8 * gate.x + 0.2 * @keep.x), y: if(gate.y < 360, do: 296, else: 424)}
   end
 
-  defp raid(wave, seed) do
+  defp raid(wave, seed, land) do
     offset =
       case wave do
         1 -> 0
@@ -413,10 +466,11 @@ defmodule LastKeep.Siege do
 
       kind =
         cond do
-          rem(wave, 5) == 0 and i == 0 -> "boss"
+          rem(wave, if(land == 5, do: 3, else: 5)) == 0 and i == 0 -> "boss"
           wave >= 2 and i == 2 -> "hexer"
-          wave >= 3 and rem(i, 5) == 0 -> "ogre"
+          (wave >= 3 or land == 3) and rem(i, 5) == 0 -> "ogre"
           wave >= 2 and rem(i, 3) == 1 -> "wolf"
+          land == 2 and rem(i, 2) == 0 -> "wolf"
           true -> "goblin"
         end
 
@@ -431,10 +485,16 @@ defmodule LastKeep.Siege do
     {now, later} = Enum.split_while(state.plan, &(&1.at <= state.elapsed))
 
     Enum.reduce(now, %{state | plan: later}, fn entry, s ->
-      gate = Enum.at(@gates, entry.lane)
+      gate = Enum.at(@entries, entry.lane)
       stats = @monsters[entry.kind]
       id = s.sequence + 1
-      hp = round(stats.hp * (1 + 0.13 * (s.wave - 1) + 0.38 * max(0, map_size(s.players) - 1)))
+
+      hp =
+        round(
+          stats.hp *
+            (1 + 0.13 * (s.wave - 1) + 0.18 * (s.land - 1) +
+               0.38 * max(0, map_size(s.players) - 1))
+        )
 
       enemy =
         Map.merge(gate, %{

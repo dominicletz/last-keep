@@ -130,6 +130,22 @@ defmodule LastKeepWeb.SiegeChannelTest do
     assert_push "state", %{wood: 12, phase: "build"}, 1000
   end
 
+  test "a liberated land unlocks the next expedition but never replaces an existing room" do
+    {:ok, _, first} = enter("VALLEY", @ada)
+    refute_push "checkpoint", _
+    :sys.replace_state(first.assigns.room, fn room -> put_in(room.game.phase, "won") end)
+    assert_push "checkpoint", %{land: 2, ticket: ticket}, 1000
+    refute_push "checkpoint", _
+    returning = Map.put(@ada, "checkpoint", ticket)
+    assert {:ok, %{state: %{land: 2}}, _} = enter("FROSTY", returning)
+
+    assert {:ok, %{state: %{land: 1}}, _} =
+             enter("TAMPER", Map.put(@ada, "checkpoint", ticket <> "x"))
+
+    assert {:ok, %{state: %{land: 1}}, _} = enter("ORIGIN", @lux)
+    assert {:ok, %{state: %{land: 1}}, _} = enter("ORIGIN", returning)
+  end
+
   defp enter(code, player) do
     socket = socket(LastKeepWeb.UserSocket, nil, %{})
 

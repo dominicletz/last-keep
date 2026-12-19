@@ -1,9 +1,11 @@
+import { nearby, paintChart } from "./siege/atlas.js"
 import { Socket } from "phoenix"
-import { draw, portrait } from "./siege/world.js"
+import { draw, portrait, landPainting } from "./siege/world.js"
 import { controls } from "./siege/controls.js"
 import { sound } from "./siege/sound.js"
 
 const $ = (selector) => document.querySelector(selector)
+const touch = matchMedia("(pointer: coarse)")
 const roles = {
   knight: ["Cleave nearby foes and heal your party.", "Shield bash", "Rally"],
   ranger: ["Pick off distant foes and rain arrows.", "Volley", "Arrow storm"],
@@ -20,6 +22,48 @@ let role,
   last,
   received,
   connected = false
+let waypoint
+let camera = { x: 0, y: 0 }
+const lands = ["Greenlands", "Frostlands", "Ashlands", "Drowned Kingdom", "Dark Citadel"]
+const atlas = $("#atlas")
+const claimText = {
+  mine: "Mine · +2 stone",
+  village: "Reclaim · 2 stone",
+  ruin: "Search ruins",
+  shrine: "Restore party"
+}
+const rewards = {
+  mine: "Mined 2 stone",
+  village: "Outpost secured · Gate revealed · +2 timber each dawn",
+  ruin: "Found a relic · Everyone gains an upgrade",
+  shrine: "Party healed · Keep restored"
+}
+function showMap(view) {
+  $("#atlas h2").textContent = view.land + " / 5 · " + view.landName
+  $("#quest").textContent =
+    (view.wave === 1 ? "Survive night one. " : "") +
+    (seal(view) || "Destroy the four gates.") +
+    " · " +
+    Math.round(view.explored.length / 6.4) +
+    "% explored"
+  paintChart($("#chart"), view, id, true, landPainting(context), waypoint)
+}
+function map(open = atlas.hidden) {
+  if (!state || ["over", "won"].includes(state.phase)) open = false
+  atlas.hidden = !open
+  if (open) showMap(state)
+}
+$("#map-toggle").onclick = $("#compass").onclick = () => map()
+$("#chart").onclick = (event) => {
+  const box = event.currentTarget.getBoundingClientRect()
+  waypoint = {
+    x: ((event.clientX - box.left) * 4096) / box.width - 1408,
+    y: ((event.clientY - box.top) * 2560) / box.height - 920
+  }
+  map(false)
+}
+$("#close-map").onclick = () => map(false)
+Object.defineProperty(window, "__siege", { get: () => ({ view: state, id, camera }) })
 let input,
   chosen,
   hover,
@@ -64,8 +108,8 @@ function choose(kind) {
 
 function siteAt(event) {
   const box = field.getBoundingClientRect()
-  const x = ((event.clientX - box.left) * 1280) / box.width
-  const y = ((event.clientY - box.top) * 720) / box.height
+  const x = camera.x + ((event.clientX - box.left) * 1280) / box.width
+  const y = camera.y + ((event.clientY - box.top) * 720) / box.height
   return state.sites.find((s) => Math.hypot(s.x - x, s.y - y) < 52)
 }
 field.onpointermove = (event) => (hover = siteAt(event)?.id)
@@ -86,7 +130,7 @@ field.onpointerdown = (event) => {
 $("#horn").onclick = () => command("start")
 $("#restart").onclick = () => {
   choose(null)
-  command("restart")
+  command(state.phase === "won" && state.land < 5 ? "next" : "restart")
 }
 $("#invite").onclick = async () => {
   try {
@@ -107,6 +151,33 @@ function update(view) {
   const me = view.players.find((p) => p.id === id)
   if (!me) return
   audio.update(view)
+  const location = nearby(view, me)
+  $("#claim").hidden = !location || !me.hp || ["over", "won"].includes(view.phase)
+  if (location) {
+    $("#claim").textContent =
+      location.kind === "village" && view.stone < 2
+        ? "Need 2 stone · Find a mine"
+        : claimText[location.kind] + (touch.matches ? "" : " [F]")
+  }
+  if (last && last.terrainSeed === view.terrainSeed) {
+    const claimed = view.landmarks.find(
+      (p) => p.claimed && last.landmarks.some((prev) => prev.id === p.id && !prev.claimed)
+    )
+    if (claimed) message(rewards[claimed.kind])
+    if (view.liberated > last.liberated) message("Gate shattered · Road secured")
+  } else {
+    waypoint = null
+    tipUntil = 0
+    choose(null)
+    map(false)
+  }
+  $("#land").textContent = view.landName
+  $("#progress").textContent = view.liberated + "/4"
+  $("#stone").textContent = view.stone + " stone"
+  $("#recall").textContent = me.recall ? "Home " + Math.ceil(me.recall) : touch.matches ? "Home" : "Home [B]"
+  $("#recall").disabled = !!me.recall
+  paintChart($("#mini"), view, id, false, null, waypoint)
+  if (!atlas.hidden) showMap(view)
   field.setAttribute(
     "aria-label",
     view.players.map((p) => p.name + " " + p.role).join(", ") +
@@ -124,11 +195,23 @@ function update(view) {
   $("#stock").textContent = wood + " timber"
   $("#clock").textContent =
     (phase === "build" ? "Prepare" : "Night") + " " + wave + (time ? " · " + time + "s" : " · " + kills + " slain")
-  $("#perks").hidden = !me.points || phase === "over"
+  const finished = phase === "over" || phase === "won"
+  $("#perks").hidden = !me.points || finished
   $("#perks strong").textContent = "Level up ×" + me.points
   $("#horn").hidden = phase !== "build"
-  $("#end").hidden = phase !== "over"
+  $("#end").hidden = !finished
+  if (finished) map(false)
+  if (phase === "won") {
+    const next = lands[view.land]
+    $("#end h2").textContent = next ? view.landName + " liberated" : "The five lands are free"
+    $("#end p").textContent = next
+      ? "All four gates have fallen. Sail together to keep your upgrades."
+      : "You destroyed the last gate of the Dark Citadel. The campaign is complete."
+    $("#restart").textContent = next ? "Sail to " + next : "New campaign"
+  }
   if (phase === "over" && last?.phase !== "over") {
+    $("#end h2").textContent = "Keep fallen"
+    $("#restart").textContent = "Fight again"
     const best = Math.max(wave, Number(localStorage.getItem("bestNight")) || 0)
     localStorage.setItem("bestNight", best)
     $("#end p").textContent = "Night " + wave + " · " + kills + " slain · Best night " + best
@@ -141,17 +224,37 @@ function update(view) {
   $("#notice").textContent = guidance(view, me)
 }
 
+function seal(view) {
+  if (view.lastSeal === "outpost") return "Last gate · Reclaim a village with 2 stone"
+  if (view.lastSeal === "night") return "Last gate · Survive night two"
+  return ""
+}
+
 function guidance(view, me) {
-  if (view.phase === "over") return ""
+  if (view.phase === "over" || view.phase === "won") return ""
   if (!me.hp) return "Fallen · Returning soon"
   if (received < tipUntil) return tip
   if (chosen) return "Place " + chosen + " on an open site"
-  if (view.cache) return "Reach the chest before night for 4 timber"
-  if (view.phase === "build") {
-    if (view.wood < 4 || view.sites.every(site => site.kind)) return "Ready · Start the night"
-    return "Choose a defense, then tap a + on a marked road"
+  const gate = view.gates.find((g) => g.hp && Math.hypot(me.x - g.x, me.y - g.y) <= 165)
+  if (gate && view.liberated === 3 && view.lastSeal) return seal(view)
+  if (gate)
+    return view.wave === 1
+      ? "Sealed · Survive night one to attack"
+      : "Hold Strike to break the gate · Each hit costs health"
+  if (nearby(view, me)) return ""
+  if (Math.hypot(me.x - 640, me.y - 360) > 550) {
+    if (touch.matches) return view.phase === "night" ? "Keep under siege · Tap Home" : "Tap the map to set a waypoint"
+    return view.phase === "night" ? "Keep under siege · B to return" : "Explore the fog · M for map · B for home"
   }
-  if (view.enemies.some(e => e.kind === "hexer")) return "Hunt the purple hexer before it breaks the keep"
+  if (view.liberated === 3 && view.lastSeal) return seal(view)
+  if (view.cache) return "Collect the chest or hunt a gate before nightfall"
+  if (view.phase === "build") {
+    if (view.wood < 4 || view.sites.every((site) => site.kind)) return "Ready · Start the night"
+    return view.wave === 1
+      ? "Scout beyond the roads · Survive night one to attack the gates"
+      : "Follow a road to its gate · Hold Strike to destroy it"
+  }
+  if (view.enemies.some((e) => e.kind === "hexer")) return "Hunt the purple hexer before it breaks the keep"
   if (!view.kills) return "Move into range and hold Strike or Space"
   return ""
 }
@@ -181,7 +284,30 @@ function frame(now) {
             enemies: blend(last.enemies, state.enemies, t)
           }
         : state
-    draw(context, scene, id, now, hover, chosen)
+    camera = draw(context, scene, id, now, hover, chosen)
+    if (waypoint) {
+      const me = scene.players.find((p) => p.id === id)
+      const dx = waypoint.x - me.x,
+        dy = waypoint.y - me.y
+      if (Math.hypot(dx, dy) < 75) waypoint = null
+      else {
+        context.save()
+        context.translate(me.x - camera.x, me.y - camera.y)
+        context.rotate(Math.atan2(dy, dx))
+        context.beginPath()
+        context.moveTo(118, 0)
+        context.lineTo(94, 11)
+        context.lineTo(100, 0)
+        context.lineTo(94, -11)
+        context.closePath()
+        context.strokeStyle = "#192134"
+        context.lineWidth = 4
+        context.stroke()
+        context.fillStyle = "#83f7f5"
+        context.fill()
+        context.restore()
+      }
+    }
     if (input.striking() && scene.phase !== "over") {
       const me = scene.players.find((p) => p.id === id)
       if (me?.hp) {
@@ -190,7 +316,7 @@ function frame(now) {
         context.lineWidth = 2
         context.setLineDash([6, 8])
         context.beginPath()
-        context.arc(me.x, me.y, me.reach, 0, Math.PI * 2)
+        context.arc(me.x - camera.x, me.y - camera.y, me.reach, 0, Math.PI * 2)
         context.stroke()
         context.restore()
       }
@@ -207,6 +333,12 @@ function enter(code, seat) {
   socket.connect()
   channel = socket.channel("siege:" + code, seat)
   channel.on("state", update)
+  channel.on("checkpoint", ({ land, ticket }) => {
+    if (land >= Number(localStorage.getItem("campaignLand") || 1)) {
+      localStorage.setItem("campaignLand", land)
+      localStorage.setItem("campaignTicket", ticket)
+    }
+  })
   channel.onError(() => {
     connected = false
     $("#notice").textContent = "Reconnecting…"
@@ -231,7 +363,7 @@ function enter(code, seat) {
         if (!document.body.dataset.code) history.pushState({}, "", "/play/" + code)
         $("#menu").hidden = true
         $("#match").hidden = false
-        input = controls(command, choose)
+        input = controls(command, choose, map)
       } else {
         input.resendMovement()
       }
@@ -249,6 +381,12 @@ function seatToken() {
 }
 
 const invite = document.body.dataset.code
+const unlock = Number(localStorage.getItem("campaignLand"))
+const checkpoint = localStorage.getItem("campaignTicket")
+if (!invite && checkpoint && lands[unlock - 1]) {
+  $("#continue").textContent = "Continue · " + lands[unlock - 1]
+  $("#continue").hidden = false
+}
 const previous = sessionStorage.getItem("seat-" + invite)
 if (invite && previous) {
   const seat = JSON.parse(previous)
@@ -259,6 +397,12 @@ $("#menu form").onsubmit = (event) => {
   event.preventDefault()
   const code =
     invite || [...crypto.getRandomValues(new Uint8Array(6))].map((n) => String.fromCharCode(65 + (n % 26))).join("")
-  enter(code, { token: seatToken(), name: $("#name").value.trim() || role[0].toUpperCase() + role.slice(1), role })
+  const saved = !invite && event.submitter?.id === "continue" ? { checkpoint } : {}
+  enter(code, {
+    ...saved,
+    token: seatToken(),
+    name: $("#name").value.trim() || role[0].toUpperCase() + role.slice(1),
+    role
+  })
 }
 window.onpopstate = () => location.reload()
