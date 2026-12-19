@@ -2850,7 +2850,7 @@ async function readTheMap(browser) {
   watch(page, "host", errors)
   // The cloth exists only inside radius 80. The sample that sees the hero
   // there clears the keys. The check reads the stopped sample.
-  const report = await walkUntil(page, {
+  await walkUntil(page, {
     timeout: 20_000,
     label: "table",
     poll: 80,
@@ -2863,23 +2863,27 @@ async function readTheMap(browser) {
         const held = Math.hypot(me.x, me.y - 160) < 70
         const keys = held ? [] : window.__lastKeepTest.around(0, 160)
         for (const key of ["KeyW", "KeyA", "KeyS", "KeyD"]) window.__lastKeepTest.hold(key, keys.includes(key))
-        const chunkOf = (x, y) => `${Math.floor(x / 512)},${Math.floor(y / 512)}`
-        const known = new Set((game.map && game.map.chunks ? game.map.chunks : []).map((chunk) => `${chunk.cx},${chunk.cy}`))
-        const hidden = (game.chests || []).filter((row) => !known.has(chunkOf(row.x, row.y)))
-        return {
-          x: me.x,
-          y: me.y,
-          held,
-          cloth: !!(game.table && game.table.cloth),
-          table: game.table || null,
-          explored: known.size,
-          terrain: (game.chunks || []).length,
-          hidden: hidden.length,
-          builds: document.querySelectorAll(".build").length,
-          mapButton: [...document.querySelectorAll("button")].some((node) => /map/i.test(node.textContent || ""))
-        }
+        return { x: me.x, y: me.y, held, cloth: !!game.table?.cloth }
       })
   })
+  const report = await page.evaluate(() => {
+    const game = window.__lastKeep
+    const me = game.self
+    const chunkOf = (x, y) => `${Math.floor(x / 512)},${Math.floor(y / 512)}`
+    const known = new Set((game.map?.chunks || []).map((chunk) => `${chunk.cx},${chunk.cy}`))
+    const hidden = (game.chests || []).filter((row) => !known.has(chunkOf(row.x, row.y)))
+    return {
+      held: Math.hypot(me.x, me.y - 160) < 70,
+      cloth: !!game.table?.cloth,
+      table: game.table || null,
+      explored: known.size,
+      terrain: (game.chunks || []).length,
+      hidden: hidden.length,
+      builds: document.querySelectorAll(".build").length,
+      mapButton: [...document.querySelectorAll("button")].some((node) => /map/i.test(node.textContent || ""))
+    }
+  })
+  expect(report.held).toBe(true)
   expect(report.cloth).toBe(true)
   expect(report.table).toEqual({ x: 0, y: 160, cloth: true, marks: report.explored })
   expect(report.explored).toBeGreaterThan(0)

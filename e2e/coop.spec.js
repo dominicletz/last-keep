@@ -89,7 +89,7 @@ test("a wall outside the keep disc waits until that portal falls", async ({ brow
   await holdTheLand(browser)
 })
 
-test("the map table shows the explored land", async ({ browser }) => {
+test("the map table matches the explored land in a single settled snapshot", async ({ browser }) => {
   await readTheMap(browser)
 })
 
