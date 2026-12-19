@@ -23,7 +23,9 @@ defmodule LastKeepWeb.Router do
   scope "/", LastKeepWeb do
     pipe_through :browser
 
-    get "/", PageController, :home
+    get "/", PageController, :siege
+    get "/play/:code", PageController, :siege
+    get "/classic", PageController, :home
     get "/r/:code", PageController, :room
   end
 

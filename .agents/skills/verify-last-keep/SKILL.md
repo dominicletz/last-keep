@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Verify Last Keep
 
+Run the entire suite. At `/`, `defendRoads` proves a shared wall and tower, the first clear and a night-two Hexer. `restartSiege` proves unattended defeat and reset. Inspect `tmp/verify-artifacts/siege-*.png` for touch controls, warnings and overlapping labels. The original checks below use `/classic`.
+
 This is the definition of done. `mix test` does not replace it. A passing run that only counts meshes, or that never clicks, is not done. Run the Playwright suite against the server you changed. After a deploy, run the same suite with `BASE_URL` set to the live origin.
 
 The checks live in `e2e/scenarios.js`. `e2e/coop.spec.js` calls those functions and does not restate them. When a check changes, change `e2e/scenarios.js`. Do not copy the steps into this skill.

@@ -653,3 +653,9 @@ Raising the keep stakes four timber houses on the new ring. The wood and gold of
 ## 2026-12-19 Map table at a chunk boundary
 
 [Production smoke](https://github.com/dominicletz/last-keep/actions/runs/50395036242) caught a comparison across two ticks. Walking west across x = 0 at the table reproduced the jump from 9 explored chunks to 12 as the hero stopped. `readTheMap` now reads the cloth, discoveries, terrain and hidden chests together after key release and position confirmation. [The probe test](../e2e/probe.test.js) guards that timing. The table must still show exactly one mark per discovered chunk.
+
+## 2026-12-19 Four roads
+
+`defendRoads` creates a room at `/`, joins a touch player via `/play/`, spends one shared timber supply on two sites and clears the first night. It checks private upgrade points, the dawn chest prompt, the second-night Hexer and reconnect. `restartSiege` verifies an unattended loss and the next run. See [the scenarios](../e2e/scenarios.js).
+
+[SiegeTest](../test/last_keep/siege_test.exs) compares stationary attacks across the four approach rotations and follows an active knight to the first boss. The existing browser scenarios enter through `/classic` and keep their original assertions.

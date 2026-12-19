@@ -3,6 +3,16 @@ defmodule LastKeepWeb.PageController do
 
   alias LastKeep.Game.Rooms
 
+  def siege(conn, params) do
+    code = Map.get(params, "code", "")
+
+    if code == "" or Regex.match?(~r/\A[A-Z]{6}\z/, code) do
+      conn |> assign(:page, "siege") |> assign(:code, code) |> render(:siege)
+    else
+      redirect(conn, to: ~p"/")
+    end
+  end
+
   def home(conn, _params) do
     conn
     |> assign(:page_title, "Last Keep")

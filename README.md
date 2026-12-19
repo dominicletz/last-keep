@@ -1,21 +1,17 @@
 # Last Keep
 
-Last Keep is a co-op medieval defense game. A band of heroes holds a keep in a forest clearing, builds between waves, and fights monsters that come from every side. The run ends when the keep falls. The score is waves survived plus kills.
-
-Read the [game concept](CONCEPT.md) and the [first three nights experiment](docs/concepts/FIRST-THREE-NIGHTS.md).
+Hold four forest roads against an endless siege. Play solo or invite up to 14 friends. The keep falls when it runs out of health. The score screen shows the last night reached, kills and your best night on this device.
 
 ## Play
 
-Open the site, enter a name, pick a hero, and create a game. Send the invite link to friends. A link with `?name=` and `?hero=` drops that friend straight into the room. A bare link asks for a name first. No account is required. Closing the tab and opening the same link puts you back on your hero.
+Open `/`, pick a knight, ranger or mage and choose **Create game**. **Invite** copies the room link. A reload in the same tab reclaims your hero within 15 seconds. The original game remains at `/classic` for existing `/r/` invites and regression tests.
 
-- WASD moves.
-- The mouse aims.
-- Left click attacks.
-- Q and E are skills. R is the ultimate.
-- Keys 1 through 6 choose a building. Click the ground to place it. Escape cancels.
-- F, while standing at the keep, spends food to repair it.
+- Move with WASD, arrows or the thumbstick. Hold Space or Strike to hit targets inside the ring. Q uses your class skill, E dashes and R uses your ultimate.
+- Follow the red arrows from the incoming gates. Press 1 for a wall or 2 for a tower, then select a marked site. Escape cancels. Press 3 to repair the keep.
+- Your party shares timber. The chest at dawn pays four timber if you reach it before night. Each player also earns one upgrade point per clear.
+- On night two, look for the purple Hexer. Follow its beam and close the distance, cover its road with a tower or save a ranged ultimate. A boss arrives every fifth night.
 
-The stockpile is shared. Wood comes from trees. Food and gold come from fields. Gold also drops from kills. Walls, towers, traps, a forge, and a mage tower are the buildings. A forge raises everyone's damage. A mage tower sharpens the mage. A scout shows where the next wave will arrive. Every fifth wave is an elite pack or a boss. A boss can leave a relic.
+[Combat and economy](docs/GAME-INTERACTIONS.md) · [Original concept](CONCEPT.md)
 
 ## Run it locally
 

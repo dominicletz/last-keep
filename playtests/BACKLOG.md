@@ -148,6 +148,7 @@ The interaction graph is [`docs/GAME-INTERACTIONS.md`](../docs/GAME-INTERACTIONS
 | LK-138 | Round 13 | gameplay | high | Distant packs left defenders waiting on night two. Whole packs now use the nearest two live portals. The [wolf test](../test/last_keep/game/approaches_test.exs) guards the blocked exit. Check how much time players spend waiting between attacks in the [opening experiment](../docs/concepts/FIRST-THREE-NIGHTS.md). | in progress |
 | LK-143 | First three nights | gameplay | high | Scout warnings pointed to unrelated approaches. [ApproachesTest](../test/last_keep/game/approaches_test.exs) checks both nights and a portal break. [twoPlayerNight](../e2e/scenarios.js) checks the combined warnings at dusk. | done for nights two and three |
 | LK-144 | [Production smoke](https://github.com/dominicletz/last-keep/actions/runs/50395036242) | verification | high | A last step across a chunk boundary left the test comparing 9 discoveries with 12 marks. [readTheMap](../e2e/scenarios.js) and its [snapshot check](../e2e/probe.test.js) now require both counts from the same stopped view. | done |
+| LK-145 | Four roads | gameplay | high | A stationary knight could survive three nights by holding Strike. [SiegeTest](../test/last_keep/siege_test.exs) checks standing attacks, Hexer targets and a moving knight reaching the first boss. [defendRoads and restartSiege](../e2e/scenarios.js) cover the shared economy, reward, threat and defeat. | done |
 
 ## Fidelity
 

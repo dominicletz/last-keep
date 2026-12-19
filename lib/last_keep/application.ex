@@ -14,6 +14,8 @@ defmodule LastKeep.Application do
       {Registry, keys: :unique, name: LastKeep.Game.Registry},
       {DynamicSupervisor, name: LastKeep.Game.Supervisor, strategy: :one_for_one},
       LastKeep.Game.Highscores,
+      {Registry, keys: :unique, name: LastKeep.Siege.Registry},
+      {DynamicSupervisor, name: LastKeep.Siege.Supervisor, strategy: :one_for_one},
       LastKeepWeb.Endpoint
     ]
 

@@ -1,0 +1,82 @@
+<main id="menu">
+  <div class="crest" aria-hidden="true">
+    <svg viewBox="0 0 52 38"><path
+      fill="currentColor"
+      d="M3 8l13 9L26 1l10 16L49 8l-5 20H8zm6 23h34v4H9z"
+    /></svg>
+  </div>
+  <h1>Last Keep</h1>
+  <p class="subtitle">Cooperative survival</p>
+  <form>
+    <input
+      id="name"
+      aria-label="Hero name"
+      placeholder="Your name"
+      maxlength="12"
+      autocomplete="off"
+    />
+    <div id="roles">
+      <button :for={role <- ~w(knight ranger mage)} type="button" data-role={role}>
+        <canvas width="96" height="96"></canvas>{String.capitalize(role)}
+      </button>
+    </div>
+    <p id="specialty"></p>
+    <button id="start-button" class="gold">{if @code == "",
+      do: "Create game",
+      else: "Join #{@code}"} <span>➜</span></button>
+    <p id="error" role="alert"></p>
+  </form>
+  <button id="help">How to play</button>
+</main>
+<button id="sound" aria-label="Toggle sound"></button>
+<dialog id="guide">
+  <h2>Hold the four roads</h2>
+  <p>
+    Protect the keep through as many nights as you can. Play solo or copy your invite once inside.
+  </p>
+  <p>
+    Read the enemy counts on each road. Select a wall or tower, then tap a marked site. Kills earn timber for your whole party.
+  </p>
+  <p>
+    Move with WASD, arrows or the thumbstick. Hold Space or Strike to hit nearby enemies. Use Q for your skill, E to dash and R for your ultimate.
+  </p>
+  <p>You return five seconds after falling. If the keep falls, the run ends.</p>
+  <form method="dialog"><button class="gold">Got it</button></form>
+</dialog>
+<section id="match" hidden>
+  <canvas id="field" width="1280" height="720"></canvas>
+  <header>
+    <div id="keep">
+      <strong>Keep</strong> <span id="health"></span><meter id="meter" min="0"></meter>
+    </div>
+    <div id="stock"></div>
+    <div id="clock"></div>
+    <button id="invite">Invite</button>
+    <button id="horn" class="gold">Start night</button>
+  </header>
+  <div id="notice" role="status"></div>
+  <div id="perks" hidden>
+    <strong>Level up</strong>
+    <button data-upgrade="might">Might · +15% damage</button>
+    <button data-upgrade="haste">Haste · Faster strikes</button>
+    <button data-upgrade="vigor">Vigor · +40 health</button>
+  </div>
+  <div id="stick"><i></i></div>
+  <footer>
+    <div id="builds">
+      <button data-kind="wall"><kbd>1</kbd> Wall <b>4</b></button>
+      <button data-kind="tower"><kbd>2</kbd> Tower <b>8</b></button>
+      <button data-kind="repair"><kbd>3</kbd> Repair <b>5</b></button>
+    </div>
+    <div id="combat">
+      <button data-action="strike"><kbd>Space</kbd><span>Strike</span></button>
+      <button data-action="skill"><kbd>Q</kbd><span></span></button>
+      <button data-action="dash"><kbd>E</kbd><span>Dash</span></button>
+      <button data-action="ultimate"><kbd>R</kbd><span></span></button>
+    </div>
+  </footer>
+  <div id="end" hidden>
+    <h2>Keep fallen</h2><p></p><button class="gold" id="restart">Fight again</button><a href="/">Leave party</a>
+  </div>
+  <aside>Turn your phone sideways to defend the keep.</aside>
+</section>
