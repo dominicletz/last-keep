@@ -145,7 +145,7 @@ async function createHost(browser, name, hero, prepare) {
   const context = await lowContext(browser, { viewport: { width: 1280, height: 800 }, ...options })
   const page = await context.newPage()
   if (ready) await ready(page)
-  await page.goto(gameUrl("/"))
+  await page.goto(gameUrl("/classic"))
   await page.locator("#start-button").waitFor()
   await page.locator("#player-name").fill(name)
   await pickClass(page, hero)
@@ -1281,7 +1281,7 @@ async function mobileTouch(browser) {
   })
   const page = await context.newPage()
   watch(page, "phone", errors)
-  await page.goto(gameUrl("/"))
+  await page.goto(gameUrl("/classic"))
   await page.locator("#start-button").waitFor()
   await page.locator("#player-name").fill("Nia")
   await pickClass(page, "warrior")
@@ -1844,7 +1844,7 @@ async function phoneClear(browser) {
   })
   const page = await context.newPage()
   watch(page, "phone", errors)
-  await page.goto(gameUrl("/"))
+  await page.goto(gameUrl("/classic"))
   await page.locator("#start-button").waitFor()
   await page.locator("#player-name").fill("Nia")
   await pickClass(page, "farmer")
@@ -2984,7 +2984,7 @@ async function portraitHero(browser) {
     const context = await lowContext(browser, { viewport: { width: size.width, height: size.height }, hasTouch: !!size.hasTouch, isMobile: !!size.isMobile })
     const page = await context.newPage()
     watch(page, "portrait", errors)
-    await page.goto(gameUrl("/"))
+    await page.goto(gameUrl("/classic"))
     await page.locator("#start-button").waitFor()
     await page.waitForFunction(() => {
       const fig = window.__lastKeep && window.__lastKeep.figures && window.__lastKeep.figures[0]
@@ -3028,7 +3028,7 @@ async function theFirstMenuFrameWaitsForNoSheet(browser) {
   const page = await context.newPage()
   watch(page, "first", errors)
   try {
-    await page.goto(gameUrl("/"))
+    await page.goto(gameUrl("/classic"))
     await page.locator("#start-button").waitFor()
     await page.waitForFunction(() => {
       const fig = window.__lastKeep && window.__lastKeep.figures && window.__lastKeep.figures[0]
@@ -3050,7 +3050,7 @@ async function theFogEdgeIsNotAFlatFill(browser) {
   const context = await lowContext(browser, { viewport: { width: 1280, height: 800 } })
   const page = await context.newPage()
   watch(page, "edge", errors)
-  await page.goto(gameUrl("/"))
+  await page.goto(gameUrl("/classic"))
   await page.locator("#start-button").waitFor()
   await page.waitForFunction(() => {
     const fig = window.__lastKeep && window.__lastKeep.figures && window.__lastKeep.figures[0]
@@ -3082,7 +3082,7 @@ async function classSelect(browser) {
   const desktop = await lowContext(browser, { viewport: { width: 1280, height: 800 } })
   const page = await desktop.newPage()
   watch(page, "class", errors)
-  await page.goto(gameUrl("/"))
+  await page.goto(gameUrl("/classic"))
   await page.locator("#start-button").waitFor()
   await page.locator("#stage").click({ position: { x: 24, y: 24 } })
   const keyed = []
@@ -3104,7 +3104,7 @@ async function classSelect(browser) {
   })
   const touch = await phone.newPage()
   watch(touch, "touch", errors)
-  await touch.goto(gameUrl("/"))
+  await touch.goto(gameUrl("/classic"))
   await touch.locator("#start-button").waitFor()
   const swiped = []
   for (let i = 0; i < 5; i += 1) {
@@ -3158,7 +3158,7 @@ async function oneSeat(browser) {
     }
   })
   watch(page, "seat", errors)
-  await page.goto(gameUrl("/"))
+  await page.goto(gameUrl("/classic"))
   await page.locator("#start-button").waitFor()
   expect(await page.locator("#player-name").count()).toBe(1)
   await page.locator("#player-name").fill("Ada")
@@ -3273,7 +3273,7 @@ async function createKeepsThePage(browser) {
   const context = await lowContext(browser, { viewport: { width: 1280, height: 800 } })
   const page = await context.newPage()
   watch(page, "host", errors)
-  await page.goto(gameUrl("/"))
+  await page.goto(gameUrl("/classic"))
   await page.locator("#start-button").waitFor()
   await page.waitForFunction(() => document.querySelector("#stage canvas") && performance.getEntriesByName("lastkeep:firstMenuFrame").length === 1)
   const before = await page.evaluate(() => {
@@ -3333,7 +3333,7 @@ async function createKeepsThePage(browser) {
   await page.waitForFunction(() => document.querySelector("[data-roster]")?.innerText?.includes("Ada"))
   expect(await page.locator("[data-roster]").innerText()).not.toContain("Ada 2")
   await page.goBack()
-  await page.waitForURL((url) => url.pathname === "/")
+  await page.waitForURL((url) => url.pathname === "/classic")
   await page.locator("#start-button").waitFor()
   expect(await page.evaluate(() => document.body.dataset.page)).toBe("home")
   expect(errors, errors.join("\n")).toEqual([])
@@ -3372,6 +3372,8 @@ async function keepFloorBlocks(browser) {
 }
 
 module.exports = {
+  defendRoads,
+  restartSiege,
   keepFloorBlocks,
   createKeepsThePage,
   liveSmoke,
@@ -3408,4 +3410,85 @@ module.exports = {
   readTheMap,
   raiseNeedsTheKeep,
   hd2dFlag
+}
+
+async function defendRoads(browser) {
+  const host = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+  const guest = await browser.newPage({ viewport: { width: 844, height: 390 }, hasTouch: true })
+  const errors = []
+  watch(host, "knight", errors)
+  watch(guest, "ranger", errors)
+  try {
+    await host.goto(gameUrl("/"))
+    await host.fill("#name", "Ada")
+    await host.screenshot({ path: shot("siege-title.png") })
+    await host.click("#start-button")
+    await expect(host.locator("#horn")).toBeVisible()
+    await guest.goto(host.url())
+    await guest.fill("#name", "Lux")
+    await guest.tap('[data-role="ranger"]')
+    await guest.tap("#start-button")
+    await expect(host.locator("#field")).toHaveAttribute("aria-label", /Lux ranger/)
+    await guest.tap('[data-kind="tower"]')
+    const box = await guest.locator("#field").boundingBox()
+    await guest.touchscreen.tap(box.x + box.width * 0.3, box.y + (box.height * 262) / 720)
+    await expect(host.locator("#stock")).toHaveText("4 timber")
+    await host.keyboard.press("1")
+    await host.mouse.click(896, 458)
+    await expect(guest.locator("#stock")).toHaveText("0 timber")
+    await expect(guest.locator("#field")).toHaveAttribute("aria-label", /tower, empty, empty, wall/)
+    await guest.screenshot({ path: shot("siege-touch.png") })
+    await host.screenshot({ path: shot("siege-defenses.png") })
+    await host.click("#horn")
+    await expect(guest.locator("#clock")).toContainText("Night 1")
+    await host.keyboard.down("Space")
+    await guest.keyboard.down("Space")
+    await expect(host.locator("#field")).toHaveAttribute("aria-label", /[1-9] enemies/)
+    await host.screenshot({ path: shot("siege-night.png") })
+    await expect(host.locator("#clock")).toContainText("Prepare 2", { timeout: 30000 })
+    await host.keyboard.up("Space")
+    await guest.keyboard.up("Space")
+    await expect(guest.locator("#notice")).toContainText("chest")
+    await guest.screenshot({ path: shot("siege-reward.png") })
+    await guest.tap('[data-upgrade="vigor"]')
+    await expect(guest.locator("#perks")).toBeHidden()
+    await expect(host.locator("#perks")).toBeVisible()
+    await host.click('[data-upgrade="might"]')
+    await host.click("#horn")
+    await expect(host.locator("#notice")).toContainText("hexer")
+    await host.screenshot({ path: shot("siege-hexer.png") })
+    await host.reload()
+    await expect(host.locator("#field")).toHaveAttribute("aria-label", /Ada knight/)
+    await expect(host.locator("#invite")).toHaveText("Invite · 2")
+    expect(errors).toEqual([])
+  } finally {
+    await Promise.all([host.close(), guest.close()])
+  }
+}
+
+async function restartSiege(browser) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
+  const errors = []
+  watch(page, "mage", errors)
+  try {
+    await page.goto(gameUrl("/"))
+    await page.click("#help")
+    await page.click("#guide button")
+    await page.click('[data-role="mage"]')
+    await page.click("#start-button")
+    await expect(page.locator("#field")).toHaveAttribute("aria-label", /Mage mage/)
+    await page.keyboard.press("e")
+    await expect(page.locator('[data-action="dash"]')).toHaveAttribute("data-cd", /\d/)
+    await page.click("#horn")
+    await expect(page.locator("#end")).toBeVisible({ timeout: 35000 })
+    await page.screenshot({ path: shot("siege-defeat.png") })
+    await page.click("#restart")
+    await expect(page.locator("#health")).toHaveText("300 / 300")
+    await expect(page.locator("#stock")).toHaveText("12 timber")
+    await expect(page.locator("#horn")).toBeVisible()
+    await expect(page.locator("#field")).toHaveAttribute("aria-label", /Mage mage · 0 enemies/)
+    expect(errors).toEqual([])
+  } finally {
+    await page.close()
+  }
 }
