@@ -55,6 +55,19 @@ test("visual checks go through the render helper", () => {
   assert.doesNotMatch(walk, /step\s*<\s*14/)
 })
 
+test("the map table and discoveries are read together after the walk settles", () => {
+  const source = stripComments(fs.readFileSync(path.join(__dirname, "scenarios.js"), "utf8"))
+  const body = functionBody(source, "readTheMap")
+  const [walk, report] = body.split("const report = await page.evaluate(")
+  assert.match(walk, /await walkUntil\(/)
+  assert.doesNotMatch(walk, /game\.map\b/)
+  assert.ok(report)
+  const sample = report.split("expect(")[0]
+  assert.match(sample, /game\.map\b/)
+  assert.match(sample, /game\.table\b/)
+  assert.doesNotMatch(sample, /\bawait\b/)
+})
+
 test("a goblin call is the walk sample that paints it", () => {
   const source = stripComments(fs.readFileSync(path.join(__dirname, "scenarios.js"), "utf8"))
   const body = functionBody(source, "phoneClear")

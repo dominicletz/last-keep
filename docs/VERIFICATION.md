@@ -649,3 +649,7 @@ Raising the keep stakes four timber houses on the new ring. The wood and gold of
 ## 2026-12-18 First three nights
 
 [ApproachesTest](../test/last_keep/game/approaches_test.exs) checks the scout's warnings against actual yard crossings on nights two and three. It also checks reassignment when a portal falls and the wolf’s arrival ahead of the goblins at a blocked portal on map 7. The HUD unit test covers shared bearings. After the first clear, `twoPlayerNight` checks that all three packs fit in one or two legible beacons. The [opening experiment](concepts/FIRST-THREE-NIGHTS.md) describes the repeatable 20-map comparison.
+
+## 2026-12-19 Map table at a chunk boundary
+
+[Production smoke](https://github.com/dominicletz/last-keep/actions/runs/50395036242) caught a comparison across two ticks. Walking west across x = 0 at the table reproduced the jump from 9 explored chunks to 12 as the hero stopped. `readTheMap` now reads the cloth, discoveries, terrain and hidden chests together after key release and position confirmation. [The probe test](../e2e/probe.test.js) guards that timing. The table must still show exactly one mark per discovered chunk.

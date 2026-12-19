@@ -32,6 +32,8 @@ Phones play with the touch joystick and the portrait buttons, in landscape. A fe
 
 ## Specialists
 
+At the map table, cross x = 0 while the cloth is open. Once the hero stops, compare the marks and explored chunks from the same snapshot. Record the tick if they disagree.
+
 They share one room. The hero is only the seat they play.
 
 1. Gameplay, Ada, warrior, host. Starts the night. Judges whether a minute of play is readable, fair, and worth another minute. Reads `docs/GAME-INTERACTIONS.md`.
