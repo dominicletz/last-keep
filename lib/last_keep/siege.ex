@@ -16,8 +16,13 @@ defmodule LastKeep.Siege do
     "ogre" => %{hp: 175, speed: 3, damage: 26},
     "boss" => %{hp: 520, speed: 2.5, damage: 48}
   }
+  @gate_reach 165
+  @repair_cost 5
   @defenses %{"wall" => {4, 200}, "tower" => {8, 100}}
+  @costs Map.new(@defenses, fn {kind, {price, _}} -> {kind, price} end)
+         |> Map.put("repair", @repair_cost)
   @actions %{"strike" => :strike, "skill" => :skill, "ultimate" => :ultimate, "dash" => :dash}
+  @abilities [:recall | Map.values(@actions)]
 
   def new(seed \\ 0) do
     new(seed, 1)
@@ -82,6 +87,7 @@ defmodule LastKeep.Siege do
       dx: 0,
       dy: 0,
       strike: 0,
+      strike_span: 0,
       skill: 0,
       ultimate: 0,
       dash: 0,
@@ -99,13 +105,19 @@ defmodule LastKeep.Siege do
     players =
       for {_, hero} <- state.players do
         {reach, _, _, _, _, _} = attack(hero.role, :strike)
+        gate = gate_target(state, hero)
 
         public =
           hero
-          |> Map.drop([:dx, :dy, :revive, :slot])
-          |> Map.merge(%{reach: reach, canHaste: upgrade(hero, "haste") != nil})
+          |> Map.drop([:dx, :dy, :revive, :slot, :strike_span])
+          |> Map.merge(%{
+            reach: reach,
+            canHaste: upgrade(hero, "haste") != nil,
+            gateTarget: if(is_map(gate), do: gate.id),
+            durations: durations(hero, state.tick)
+          })
 
-        Enum.reduce([:recall | Map.values(@actions)], public, fn key, acc ->
+        Enum.reduce(@abilities, public, fn key, acc ->
           Map.put(acc, key, max(0, hero[key] - state.tick) / @hz)
         end)
       end
@@ -120,6 +132,8 @@ defmodule LastKeep.Siege do
     |> Map.merge(Land.view(state))
     |> Map.merge(%{
       time: ceil(state.time / @hz),
+      gateReach: @gate_reach,
+      costs: @costs,
       players: players,
       lanes: lanes,
       sites: Enum.map(state.sites, &Map.delete(&1, :ready)),
@@ -164,8 +178,8 @@ defmodule LastKeep.Siege do
   defp act(state, p, %{"action" => "claim"}), do: Land.claim(state, p)
 
   defp act(state, p, %{"action" => "recall"}) when state.tick >= p.recall do
-    home = %{p | x: 640, y: 455, dx: 0, dy: 0, recall: state.tick + 4 * @hz}
-    state |> put_in([:players, p.id], home) |> effect("dash", p, home, 0)
+    home = %{p | x: 640, y: 455, dx: 0, dy: 0}
+    state |> put_in([:players, p.id], home) |> cooldown(p, :recall) |> effect("dash", p, home, 0)
   end
 
   defp act(%{phase: "build"} = state, _, %{"action" => "start"}), do: start(state)
@@ -179,9 +193,11 @@ defmodule LastKeep.Siege do
   end
 
   defp act(state, _, %{"action" => "build", "kind" => "repair"})
-       when state.wood >= 5 and state.hp < state.maxHp do
+       when state.wood >= @repair_cost and state.hp < state.maxHp do
     amount = min(state.maxHp - state.hp, 80)
-    effect(%{state | wood: state.wood - 5, hp: state.hp + amount}, "heal", @keep, @keep, amount)
+
+    repaired = %{state | wood: state.wood - @repair_cost, hp: state.hp + amount}
+    effect(repaired, "heal", @keep, @keep, amount)
   end
 
   defp act(state, _, %{"action" => "build", "kind" => kind, "site" => index})
@@ -201,10 +217,11 @@ defmodule LastKeep.Siege do
 
   defp act(%{phase: "build"} = state, _, %{"action" => "ultimate"}), do: state
 
-  defp act(state, p, %{"action" => "strike"}) when state.wave > 1 and p.strike <= state.tick do
-    case nearest(Enum.filter(state.gates, &(&1.hp > 0)), p, 165) do
+  defp act(state, p, %{"action" => "strike"}) when p.strike <= state.tick do
+    case gate_target(state, p) do
       nil -> cast(state, p, :strike)
-      gate -> if Land.sealed?(state), do: state, else: siege_gate(state, p, gate)
+      :sealed -> state
+      gate -> siege_gate(state, p, gate)
     end
   end
 
@@ -215,14 +232,24 @@ defmodule LastKeep.Siege do
 
   defp act(state, _, _), do: state
 
+  defp gate_target(state, p) when state.wave == 1 or p.hp == 0 or state.phase in ["over", "won"],
+    do: nil
+
+  defp gate_target(state, p) do
+    case nearest(Enum.filter(state.gates, &(&1.hp > 0)), p, @gate_reach) do
+      nil -> nil
+      gate -> if Land.sealed?(state), do: :sealed, else: gate
+    end
+  end
+
   defp siege_gate(state, p, gate) do
-    {_, interval, kind, base, _, _} = attack(p.role, :strike)
+    {_, _, kind, base, _, _} = attack(p.role, :strike)
     amount = min(gate.hp, round(base * (1 + 0.15 * p.might)))
     struck = %{gate | hp: gate.hp - amount}
 
     state =
       %{state | gates: List.replace_at(state.gates, gate.id, struck)}
-      |> cooldown(p, :strike, interval)
+      |> cooldown(p, :strike)
       |> effect(kind, p, gate, amount)
 
     if struck.hp == 0 do
@@ -236,8 +263,7 @@ defmodule LastKeep.Siege do
   defp upgrade(p, "vigor"), do: %{p | vigor: p.vigor + 1, maxHp: p.maxHp + 40, hp: p.hp + 40}
 
   defp upgrade(p, "haste") do
-    {_, interval, _, _, _, _} = attack(p.role, :strike)
-    if interval - p.haste > 2, do: %{p | haste: p.haste + 1}
+    if duration(p, :strike) > 2, do: %{p | haste: p.haste + 1}
   end
 
   defp upgrade(_, _), do: nil
@@ -256,7 +282,7 @@ defmodule LastKeep.Siege do
     state
     |> put_in([:players, p.id], dest)
     |> Map.update!(:explored, &Land.reveal(&1, dest))
-    |> cooldown(p, :dash, 45)
+    |> cooldown(p, :dash)
     |> effect("dash", p, dest, 0)
   end
 
@@ -272,22 +298,22 @@ defmodule LastKeep.Siege do
         end
       end)
 
-    state |> cooldown(p, :ultimate, 260) |> blast(p, p, 300, "burst", 110, 30)
+    state |> cooldown(p, :ultimate) |> blast(p, p, 300, "burst", 110, 30)
   end
 
   defp cast(state, %{role: "ranger"} = p, :ultimate) do
-    state |> cooldown(p, :ultimate, 280) |> blast(p, p, 2000, "arrow", 85, 0)
+    state |> cooldown(p, :ultimate) |> blast(p, p, 2000, "arrow", 85, 0)
   end
 
   defp cast(state, p, action) do
-    {reach, cooldown, kind, damage, radius, stun} = attack(p.role, action)
+    {reach, _, kind, damage, radius, stun} = attack(p.role, action)
 
     case nearest(state.enemies, p, reach) do
       nil ->
         state
 
       target ->
-        state = cooldown(state, p, action, cooldown)
+        state = cooldown(state, p, action)
         center = if p.role == "mage", do: target, else: p
 
         cond do
@@ -315,9 +341,26 @@ defmodule LastKeep.Siege do
   defp attack("mage", :skill), do: {365, 85, "burst", 46, 155, 44}
   defp attack("mage", :ultimate), do: {2000, 230, "fire", 240, 260, 12}
 
-  defp cooldown(state, hero, skill, ticks) do
-    duration = if skill == :strike, do: ticks - hero.haste, else: ticks
-    put_in(state.players[hero.id][skill], state.tick + duration)
+  defp durations(hero, tick) do
+    Map.new(@abilities, fn key ->
+      ticks =
+        if key == :strike and hero.strike > tick, do: hero.strike_span, else: duration(hero, key)
+
+      {key, ticks / @hz}
+    end)
+  end
+
+  defp duration(_, :dash), do: 45
+  defp duration(_, :recall), do: 4 * @hz
+  defp duration(%{role: "knight"}, :ultimate), do: 260
+  defp duration(%{role: "ranger"}, :ultimate), do: 280
+  defp duration(hero, :strike), do: elem(attack(hero.role, :strike), 1) - hero.haste
+  defp duration(hero, action), do: elem(attack(hero.role, action), 1)
+
+  defp cooldown(state, hero, skill) do
+    ticks = duration(hero, skill)
+    state = put_in(state.players[hero.id][skill], state.tick + ticks)
+    if skill == :strike, do: put_in(state.players[hero.id].strike_span, ticks), else: state
   end
 
   defp blast(state, source, center, radius, kind, damage, stun) do
