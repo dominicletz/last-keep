@@ -1,3 +1,4 @@
+import { icon } from "./icons.js"
 import { camera, ground, landmarks } from "./terrain.js"
 import { defense } from "./valley.js"
 import { figure, figureHeight, portrait } from "./actors.js"
@@ -5,6 +6,8 @@ import { figure, figureHeight, portrait } from "./actors.js"
 export { portrait }
 
 const scenes = new WeakMap()
+const hammer = icon("repair")
+const timber = icon("wood")
 const tau = Math.PI * 2
 
 function oval(ctx, x, y, w, h, fill, line, width = 2) {
@@ -195,12 +198,13 @@ function chest(ctx, { x, y }, t) {
     const u = Math.sin(i * 53) * 22
     box(ctx, "#fff7b2", u, -height - 12, 3, 3)
   }
-  label(ctx, "+4 timber", 0, 26, "#ffdd7d")
+  ctx.drawImage(timber, -23, 16, 20, 20)
+  label(ctx, "+4", 10, 26, "#ffdd7d")
   ctx.restore()
 }
 
-function pad(ctx, site, hover, t, night, chosen) {
-  const preview = hover && !site.kind && chosen
+function pad(ctx, site, hover, t, night, chosen, progress) {
+  const preview = !site.kind && chosen
   const { x, y } = site
   const pulse = Math.sin(t * 0.004)
   if (hover) {
@@ -213,25 +217,33 @@ function pad(ctx, site, hover, t, night, chosen) {
   if (site.kind || preview) {
     ctx.save()
     if (preview) ctx.globalAlpha = 0.72
+    if (progress < 1) {
+      ctx.beginPath()
+      ctx.rect(x - 64, y + 28 - 150 * progress, 128, 150)
+      ctx.clip()
+    }
     ctx.scale(2, 2)
     defense(ctx, preview ? { ...site, kind: chosen } : site)
     ctx.restore()
-    if (preview) return
+    if (preview || progress < 1 || (!hover && !night && site.hp === site.maxHp)) return
     hpBar(ctx, x, y + (site.kind === "tower" ? 19 : 35), site, 48, "#ffbd53")
     return
   }
-  const gold = hover ? "#fff5b4" : night ? "#dcac5c" : "#ffe197"
-  const w = hover ? 36 : 32
-  oval(ctx, x, y + 5, w + 3, 24, "#231a29ac")
-  oval(ctx, x, y, w, 23, "#362533c4", "#402533", 4)
-  ctx.setLineDash([9, 4])
-  oval(ctx, x, y, w, 23, null, gold, 3)
-  ctx.setLineDash([])
-  const lift = hover ? 4 : Math.round(pulse * 2)
-  box(ctx, "#231828", x - 6, y - 12 - lift, 12, 28)
-  box(ctx, "#231828", x - 14, y - 4 - lift, 28, 12)
-  box(ctx, gold, x - 3, y - 11 - lift, 6, 22)
-  box(ctx, gold, x - 11, y - 3 - lift, 22, 6)
+  oval(ctx, x, y + 4, 38, 17, "#21142280")
+  oval(ctx, x, y, 35, 16, "#654333", "#97603c", 2)
+  for (const sign of [-1, 1]) {
+    const peg = x + sign * 27
+    box(ctx, "#332332", peg - 4, y - 14, 9, 24)
+    box(ctx, "#b36b3c", peg - 2, y - 13, 5, 21)
+    box(ctx, "#f7c478", peg - 2, y - 14, 5, 5)
+    box(ctx, "#ffe4a0", peg - 3, y - 6, 7, 3)
+  }
+  ctx.save()
+  ctx.translate(x, y - 12 - (hover ? 5 : Math.round(pulse * 3)))
+  if (!night || hover) light(ctx, 0, 0, 32, "#ffcc7977")
+  ctx.imageSmoothingEnabled = false
+  ctx.drawImage(hammer, -18, -18, 36, 36)
+  ctx.restore()
 }
 
 function hpBar(ctx, x, y, thing, width, color) {
@@ -296,7 +308,6 @@ function actor(ctx, entity, scene, mine, t, night) {
   const top = foot - figureHeight(role) - (role === "hexer" ? 9 : 0)
   if (!entity.role) {
     hpBar(ctx, x, top - 9, entity, role === "boss" ? 80 : 38, "#ff554c")
-    if (role === "hexer") label(ctx, "Hexer", x, top - 23, "#f6caff")
     if (role === "boss") label(ctx, "Warlord", x, top - 23, "#ffe0a2")
   }
 }
@@ -347,6 +358,15 @@ function effect(ctx, fx, p) {
     heal: "#78ff96",
     build: "#ffda66"
   }[kind]
+  if (kind === "build" && !amount) {
+    for (let i = 0; i < 4; i++) {
+      const travel = Math.min(1, Math.max(0, p * 1.8 - i * 0.12))
+      if (travel === 1) continue
+      const u = 640 + (tx - 640) * travel
+      const v = 365 + (ty - 365) * travel - Math.sin(Math.PI * travel) * 58
+      ctx.drawImage(timber, u - 12, v - 14, 24, 24)
+    }
+  }
   const travel = Math.min(1, p * 4)
   const u = x + (tx - x) * travel
   const v = y + (ty - y) * travel - 24
@@ -395,6 +415,7 @@ export function landPainting(ctx) {
 export function draw(ctx, state, myId, timeMs, hoverSiteId, chosen) {
   if (!scenes.has(ctx)) scenes.set(ctx, { actors: new Map(), effects: new Map() })
   const scene = scenes.get(ctx)
+  if (state.terrainSeed !== scene.seed) scene.effects.clear()
   const night = state.phase === "night" || state.phase === "over"
   const t = timeMs
   ctx.save()
@@ -405,7 +426,22 @@ export function draw(ctx, state, myId, timeMs, hoverSiteId, chosen) {
   atmosphere(ctx, t, night, state.hp / state.maxHp, view, state.land)
   landmarks(ctx, state, t, view, { light, label, oval, box, hpBar })
   for (const lane of state.lanes) warning(ctx, lane, t, !night)
-  for (const site of state.sites) pad(ctx, site, hoverSiteId === site.id, t, night, chosen)
+  for (const fx of state.effects) {
+    if (!scene.effects.has(fx.id)) scene.effects.set(fx.id, { fx, start: t })
+  }
+  for (const site of state.sites) {
+    const built = state.effects.find((fx) => fx.kind === "build" && fx.tx === site.x && fx.ty === site.y)
+    const progress = built ? Math.min(1, (t - scene.effects.get(built.id).start + 90) / 420) : 1
+    pad(
+      ctx,
+      site,
+      hoverSiteId === site.id,
+      t,
+      night,
+      hoverSiteId == null || site.id === hoverSiteId ? chosen : null,
+      progress
+    )
+  }
   if (state.cache) chest(ctx, state.cache, t)
   for (const enemy of state.enemies) if (enemy.kind === "hexer") hexWarning(ctx, enemy, t)
   scene.next = new Map()
@@ -418,11 +454,6 @@ export function draw(ctx, state, myId, timeMs, hoverSiteId, chosen) {
   if (hero) actor(ctx, hero, scene, true, t, night)
   nameplates(ctx, state.players, myId, t, view)
   scene.actors = scene.next
-  if (state.tick < scene.tick) scene.effects.clear()
-  scene.tick = state.tick
-  for (const fx of state.effects) {
-    if (!scene.effects.has(fx.id)) scene.effects.set(fx.id, { fx, start: t })
-  }
   for (const [id, { fx, start }] of scene.effects) {
     const p = (t - start) / 580
     if (p < 1) effect(ctx, fx, p)

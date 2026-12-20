@@ -88,6 +88,81 @@ defmodule LastKeep.SiegeTest do
     assert build(tower, "wall", 3).wood == 0
   end
 
+  test "the listed timber prices match each purchase" do
+    s = %{match() | hp: 100}
+    assert Siege.view(s).costs == %{"wall" => 4, "tower" => 8, "repair" => 5}
+
+    for {kind, price} <- Siege.view(s).costs do
+      poor = %{s | wood: price - 1}
+      assert build(poor, kind, 0) == poor
+      assert build(%{s | wood: price}, kind, 0).wood == 0
+    end
+  end
+
+  test "a live gate marker matches Strike at the exact boundary for every class" do
+    for {role, reach} <- [{"knight", 165}, {"mage", 290}, {"ranger", 355}] do
+      s = match(role)
+      gate = hd(s.gates)
+      near = update_in(s.players["1"], &%{&1 | x: gate.x + 165, y: gate.y})
+      assert Siege.view(near).gateReach == 165
+      assert [%{gateTarget: nil, reach: ^reach}] = Siege.view(near).players
+      assert act(near, "strike") == near
+
+      open = %{near | wave: 2}
+      assert [%{gateTarget: 0}] = Siege.view(open).players
+      hit = act(open, "strike")
+      assert hd(hit.gates).hp < gate.hp
+      assert [%{gateTarget: 0, strike: cd}] = Siege.view(hit).players
+      assert cd > 0
+      assert act(hit, "strike") == hit
+
+      last = %{open | gates: [gate | Enum.map(tl(open.gates), &%{&1 | hp: 0})]}
+
+      for unavailable <- [
+            update_in(open.players["1"].x, &(&1 + 1)),
+            put_in(open.players["1"].hp, 0),
+            %{open | phase: "over"},
+            %{open | gates: [%{gate | hp: 0} | tl(open.gates)]},
+            last
+          ] do
+        assert [%{gateTarget: nil}] = Siege.view(unavailable).players
+        assert act(unavailable, "strike") == unavailable
+      end
+    end
+  end
+
+  test "each cooldown ring starts full and its denominator stays fixed until ready" do
+    for {role, strike, skill, ultimate} <- [
+          {"knight", 0.4, 4, 13},
+          {"ranger", 0.3, 3.5, 14},
+          {"mage", 0.7, 4.25, 11.5}
+        ] do
+      s = match(role) |> act("start")
+      enemy = hd(s.enemies)
+      ready = update_in(s.players["1"], &%{&1 | x: enemy.x, y: enemy.y, points: 1})
+      durations = hd(Siege.view(ready).players).durations
+
+      assert durations == %{
+               strike: strike,
+               skill: skill,
+               ultimate: ultimate,
+               dash: 2.25,
+               recall: 4
+             }
+
+      for {action, seconds} <- durations do
+        cast = act(ready, Atom.to_string(action))
+        assert hd(Siege.view(cast).players)[action] == seconds
+        assert hd(Siege.view(Siege.tick(cast)).players)[action] < seconds
+      end
+
+      spent = ready |> act("strike") |> upgrade("haste")
+      assert hd(Siege.view(spent).players).durations.strike == strike
+      cooled = advance(spent, round(strike * 20))
+      assert_in_delta hd(Siege.view(cooled).players).durations.strike, strike - 0.05, 0.001
+    end
+  end
+
   test "normalized walking and dash respect the keep, world and cooldown" do
     s = match() |> move(1, 1) |> Siege.tick()
     assert_in_delta s.players["1"].x, 647.071, 0.001
@@ -208,7 +283,10 @@ defmodule LastKeep.SiegeTest do
     assert second.players["1"].points == 2
     capped = put_in(second.players["1"].haste, 4)
     assert upgrade(capped, "haste") == capped
-    assert [%{canHaste: false, reach: 355}] = Siege.view(capped).players
+
+    assert [%{canHaste: false, reach: 355, durations: %{strike: 0.1}}] =
+             Siege.view(capped).players
+
     assert [%{canHaste: true}] = Siege.view(second).players
     spent = capped |> upgrade("might") |> upgrade("vigor")
     assert spent.players["1"].points == 0

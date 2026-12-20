@@ -1,4 +1,4 @@
-export function controls(command, choose, map) {
+export function controls(command, shortcut) {
   const held = new Set()
   const movement = {
     KeyW: [0, -1],
@@ -11,7 +11,7 @@ export function controls(command, choose, map) {
     ArrowLeft: [-1, 0]
   }
   const actions = { Space: "strike", KeyQ: "skill", KeyE: "dash", KeyR: "ultimate", KeyB: "recall", KeyF: "claim" }
-  const builds = { Digit1: "wall", Digit2: "tower", Digit3: "repair", Escape: null }
+  const shortcuts = ["Digit1", "Digit2", "Digit3", "KeyU", "KeyM", "Escape"]
   let direction = { x: 0, y: 0 }
   const resendMovement = () => command("move", direction)
   function move(x, y) {
@@ -29,23 +29,28 @@ export function controls(command, choose, map) {
   }
   window.addEventListener("keydown", (event) => {
     const key = event.code
-    if (key === "KeyM" && !event.repeat) return map()
-    if (key === "Escape") map(false)
-    if (event.ctrlKey || event.metaKey || event.altKey || !(movement[key] || actions[key] || key in builds)) return
+    if (event.ctrlKey || event.metaKey || event.altKey || document.querySelector("dialog[open]")) return
+    if (shortcuts.includes(key)) {
+      if (!event.repeat) shortcut(key)
+      return
+    }
+    if (!movement[key] && !actions[key]) return
     event.preventDefault()
     if (event.repeat) return
     held.add(key)
     if (movement[key]) keyboardMove()
     if (actions[key]) command(actions[key])
-    if (key in builds) choose(builds[key])
   })
   window.addEventListener("keyup", (event) => {
     held.delete(event.code)
     if (movement[event.code]) keyboardMove()
   })
-  for (const button of document.querySelectorAll("[data-kind]")) button.onclick = () => choose(button.dataset.kind)
   for (const button of document.querySelectorAll("[data-action]")) {
     const name = button.dataset.action
+    if (name === "claim" || name === "recall") {
+      button.onclick = () => command(name)
+      continue
+    }
     button.onpointerdown = (event) => {
       button.setPointerCapture(event.pointerId)
       if (name === "strike") held.add("touch")
