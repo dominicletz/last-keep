@@ -1,5 +1,5 @@
 const { test } = require("@playwright/test")
-const { liberateRoad, defendRoads, restartSiege, resumeSiege, captionsClearTheBuilds, createKeepsThePage, chopThePine, classSelect, exploreLand, hd2dFlag, heroSilhouettes, holdTheLand, joinFromForm, keepFloorBlocks, matchPaintsWithoutARead, meetTheHermit, oneSeat, paradeShowsEveryKind, pictureGrade, portraitHero, prepareProof, raiseNeedsTheKeep, readTheMap, scoreList, shotsDoNotGrowGeometries, sixSeatMatch, squarePixels, takeTheShrine, theFirstMenuFrameWaitsForNoSheet, theFogEdgeIsNotAFlatFill, townGrows, twoPlayerNight, wakeTheCamp } = require("./scenarios")
+const { celebrateRuins, quietControls, liberateRoad, defendRoads, restartSiege, resumeSiege, captionsClearTheBuilds, createKeepsThePage, chopThePine, classSelect, exploreLand, hd2dFlag, heroSilhouettes, holdTheLand, joinFromForm, keepFloorBlocks, matchPaintsWithoutARead, meetTheHermit, oneSeat, paradeShowsEveryKind, pictureGrade, portraitHero, prepareProof, raiseNeedsTheKeep, readTheMap, scoreList, shotsDoNotGrowGeometries, sixSeatMatch, squarePixels, takeTheShrine, theFirstMenuFrameWaitsForNoSheet, theFogEdgeIsNotAFlatFill, townGrows, twoPlayerNight, wakeTheCamp } = require("./scenarios")
 
 test.beforeEach(prepareProof)
 test.use({ viewport: { width: 1280, height: 800 } })
@@ -139,4 +139,12 @@ test("the new keep resumes held movement on reconnect", async ({ browser }) => {
 
 test("two heroes share explored land and permanently close a gate after dawn", async ({ browser }) => {
   await liberateRoad(browser)
+})
+
+test("a muted phone can inspect prices and use the mage controls", async ({ browser }) => {
+  await quietControls(browser)
+})
+
+test("a discovered ruin celebrates once and keeps an upgrade across reload", async ({ browser }) => {
+  await celebrateRuins(browser)
 })

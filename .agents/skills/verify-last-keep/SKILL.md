@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Verify Last Keep
 
+Run `quietControls` and `celebrateRuins`. Inspect the phone screenshots at the north and southeast edges. The star must clear the horn. Holding a choice must leave resources untouched. Check that the ranger sees a target only inside gate reach.
+
 Run `liberateRoad` and inspect the mine, outpost, atlas and liberated road screenshots. Both browsers must see the closed road. Check the touch map in `defendRoads`.
 
 Run `resumeSiege` to check held movement after a socket interruption. Compare positions on each connection separately.

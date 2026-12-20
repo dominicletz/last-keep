@@ -669,3 +669,9 @@ The co-op and touch suites prepare the screenshot directory per test. With a sui
 ## 2026-12-19 Explore and liberate the five lands
 
 [LandTest](../test/last_keep/land_test.exs) clears all five lands with player commands and checks the final land from a fresh checkpoint. [SiegeChannelTest](../test/last_keep_web/channels/siege_channel_test.exs) checks signed unlocks. In [liberateRoad](../e2e/scenarios.js), two browsers share a newly discovered mine, reclaim a village, test the seal before night one and confirm a destroyed gate has no incoming raid. The touch player in defendRoads sets a waypoint before building.
+
+## 2026-12-20 P0 hands-on controls
+
+[quietControls and celebrateRuins](../e2e/scenarios.js) check the 667×375 layout at spawn and both world edges, a muted mage, radial cooldowns, build prices, long-press inspection, a three-note reward and a deferred upgrade after reload. The two-player party builds from a road and a keyboard shortcut, spends separate points, and checks when a ranger can hit a gate. [SiegeTest](../test/last_keep/siege_test.exs) covers gate eligibility and the cooldown shown during a strike.
+
+The icon tests draw every symbol into a pixel grid. The sound tests check mute and the personal cue even during a crowded fight. Run both with `npm test --prefix assets`.

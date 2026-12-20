@@ -33,6 +33,10 @@
 <dialog id="guide">
   <h2>Liberate the five lands</h2>
   <p>
+    Tap a road marker to build. Tap the keep crest to repair. Use the horn to start a night.
+    Hold a choice or hover to inspect it. Tap your star or press U to spend a point.
+  </p>
+  <p>
     Follow the roads beyond the keep. Open the map with M to see what your party has discovered. Press B to return home.
   </p>
   <p>
@@ -52,48 +56,73 @@
 <section id="match" hidden>
   <canvas id="field" width="1280" height="720"></canvas>
   <header>
-    <div id="keep">
-      <strong>Keep</strong> <span id="health"></span><meter id="meter" min="0"></meter>
+    <div id="fort">
+      <button id="keep" class="coin" data-icon="keep" aria-label="Keep"></button>
+      <meter id="meter" min="0" aria-label="Keep health"></meter>
+      <div id="stores">
+        <span data-icon="wood" aria-label="Timber"><b id="stock"></b></span>
+        <span data-icon="stone" aria-label="Stone"><b id="stone"></b></span>
+      </div>
     </div>
-    <div id="stores"><span id="stock"></span><span id="stone"></span></div>
-    <button id="compass" aria-label="Campaign map"><span id="land"></span> <b id="progress"></b></button>
-    <div id="clock"></div>
-    <button id="invite">Invite</button>
-    <button id="horn" class="gold">Start night</button>
+    <div id="timepiece">
+      <span id="clock" data-icon="sun" role="img"><b></b></span>
+      <button id="horn" class="coin" data-icon="horn" aria-label="Start night"></button>
+    </div>
+    <nav>
+      <button id="map-toggle" class="coin" data-icon="map" aria-label="Open map"><kbd>M</kbd></button>
+      <button id="invite" class="coin" data-icon="party" aria-label="Invite"><b></b></button>
+    </nav>
   </header>
-  <button id="claim" data-action="claim" hidden></button>
-  <div id="notice" role="status"></div>
-  <div id="perks" hidden>
-    <strong>Level up</strong>
-    <button data-upgrade="might">Might · +15% damage</button>
-    <button data-upgrade="haste">Haste · Faster strikes</button>
-    <button data-upgrade="vigor">Vigor · +40 health</button>
+  <div id="maintenance" class="choices" hidden>
+    <span id="health"></span>
+    <button class="coin" data-kind="repair" data-icon="repair"><span class="cost"></span></button>
   </div>
+  <div id="builds" class="choices" hidden>
+    <button :for={kind <- ~w(wall tower)} class="coin" data-kind={kind} data-icon={kind}>
+      <span class="cost"></span>
+    </button>
+  </div>
+  <div id="beacon" role="img" hidden></div>
+  <div id="target" role="img" hidden></div>
+  <button id="claim" class="coin" data-action="claim" hidden><kbd>F</kbd></button>
+  <button id="star" class="coin" data-icon="star" aria-label="Spend upgrade points" hidden>
+    <kbd>U</kbd><b></b>
+  </button>
+  <div id="perks" class="choices" role="group" aria-label="Choose an upgrade" hidden>
+    <button class="coin" data-upgrade="might" data-icon="might" aria-label="Might · +15% damage"><kbd>1</kbd></button>
+    <button
+      class="coin"
+      data-upgrade="haste"
+      data-icon="haste"
+      aria-label="Haste · Strike 0.05s sooner"
+    ><kbd>2</kbd></button>
+    <button class="coin" data-upgrade="vigor" data-icon="vigor" aria-label="Vigor · +40 health"><kbd>3</kbd></button>
+  </div>
+  <div id="notice" role="status"></div>
+  <div id="details" hidden></div>
   <div id="stick"><i></i></div>
-  <footer>
-    <div id="builds">
-      <button data-kind="wall"><kbd>1</kbd> Wall <b>4</b></button>
-      <button data-kind="tower"><kbd>2</kbd> Tower <b>8</b></button>
-      <button data-kind="repair"><kbd>3</kbd> Repair <b>5</b></button>
-    </div>
-    <div id="travel">
-      <button id="map-toggle" title="Map (M)" aria-label="Open map"><canvas
-        id="mini"
-        width="192"
-        height="120"
-      ></canvas><span>Map</span></button>
-      <button id="recall" data-action="recall" title="Return to the keep"><kbd>B</kbd>Home</button>
-    </div>
-    <div id="combat">
-      <button data-action="strike"><kbd>Space</kbd><span>Strike</span></button>
-      <button data-action="skill"><kbd>Q</kbd><span></span></button>
-      <button data-action="dash"><kbd>E</kbd><span>Dash</span></button>
-      <button data-action="ultimate"><kbd>R</kbd><span></span></button>
-    </div>
-  </footer>
+  <button
+    id="recall"
+    class="coin"
+    data-action="recall"
+    data-icon="recall"
+    aria-label="Return home"
+    hidden
+  >
+    <kbd>B</kbd>
+  </button>
+  <div id="combat">
+    <button class="coin" data-action="ultimate"><kbd>R</kbd></button>
+    <button class="coin" data-action="dash" data-icon="dash" aria-label="Dash"><kbd>E</kbd></button>
+    <button class="coin" data-action="skill"><kbd>Q</kbd></button>
+    <button class="coin" data-action="strike" aria-label="Strike"><kbd>Space</kbd></button>
+  </div>
   <section id="atlas" hidden>
     <div>
-      <h2></h2><button id="close-map" aria-label="Close map">✕</button>
+      <h2></h2>
+      <span id="progress"></span>
+      <button id="instructions" aria-label="How to play">?</button>
+      <button id="close-map" aria-label="Close map">✕</button>
     </div>
     <canvas id="chart" width="768" height="480"></canvas>
     <p>Tap to set a waypoint　 Gold · You　 Blue · Allies　 Red · Gate</p>

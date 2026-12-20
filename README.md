@@ -4,14 +4,15 @@ Explore five lands, reclaim villages and destroy the gates that send raiders to 
 
 ## Play
 
-Open `/`, pick a knight, ranger or mage and choose **Create game**. **Invite** copies the room link. A reload in the same tab reclaims your hero within 15 seconds. The original game remains at `/classic` for existing `/r/` invites and regression tests.
+Open `/`, pick a knight, ranger or mage and choose **Create game**. The party crest copies the room link. A reload in the same tab reclaims your hero within 15 seconds. The original game remains at `/classic` for existing `/r/` invites and regression tests.
 
 - Move with WASD, arrows or the thumbstick. Hold Space or Strike to hit targets inside the ring. Q uses your class skill, E dashes and R uses your ultimate.
-- Scout before sounding the first horn. Press M or tap the map, then select a destination to set a waypoint. Discoveries are shared. Press B or tap Home to return.
-- Press F or tap the prompt at a mine, village, shrine or ruin. A mine gives enough stone to reclaim one village. Each outpost reveals a gate and earns two timber at dawn.
-- Follow the red arrows from the incoming gates. Press 1 for a wall or 2 for a tower, then select a marked site. Escape cancels. Press 3 to repair the keep.
-- Your party shares timber. The chest at dawn pays four timber if you reach it before night. Each player also earns one upgrade point per clear.
-- On night two, look for the purple Hexer. Follow its beam and close the distance, cover its road with a tower or save a ranged ultimate. After surviving night one, approach a gate and hold Strike. Each gate you break closes a road and sends reinforcements down another.
+- Scout before sounding the first horn. Press M or tap the map, then select a destination to set a waypoint. Discoveries are shared. Press B or tap the recall rune to return.
+- Press F or tap the symbol at a mine, village, shrine or ruin. A mine gives enough stone to reclaim one village. Each outpost reveals a gate and earns two timber at dawn.
+- Tap a hammer on the road and choose a wall or tower. Each filled notch stands for one timber you can pay. Tap the keep crest to repair. You can also press 1 or 2 before selecting a site, or 3 for repairs. Escape cancels.
+- Your party shares timber. The chest at dawn pays four timber if you reach it before night. Each player earns one point at dawn and when anyone searches ruins.
+- Tap the star or press U to spend a point. Choose the sword for damage, the wing for faster strikes, or the heart for health. Hover or hold to inspect a choice. You can wait until later.
+- On night two, look for the purple Hexer. Follow its beam and close the distance, cover its road with a tower or save a ranged ultimate. After surviving night one, approach a gate until the markers turn inward, then hold Strike. Each gate you break closes a road and sends reinforcements down another.
 - Reclaim a village and survive night two to break the last gate. Destroy all four to travel with your upgrades. Continue starts a new party on the highest land unlocked in this browser. Progress within a land belongs to the live room.
 
 [Combat and economy](docs/GAME-INTERACTIONS.md) · [Original concept](CONCEPT.md)
