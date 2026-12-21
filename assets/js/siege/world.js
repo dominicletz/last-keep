@@ -1,3 +1,7 @@
+import { daylight } from "./signals.js"
+import { stockpiles } from "./settlement.js"
+import { shadeValley, shadow } from "./sky.js"
+import { paintSignals } from "./land-effects.js"
 import { icon } from "./icons.js"
 import { camera, ground, landmarks } from "./terrain.js"
 import { defense } from "./valley.js"
@@ -5,6 +9,7 @@ import { figure, figureHeight, portrait } from "./actors.js"
 
 export { portrait }
 
+const tools = { box, oval, light, hpBar }
 const scenes = new WeakMap()
 const hammer = icon("repair")
 const timber = icon("wood")
@@ -70,20 +75,12 @@ function fire(ctx, x, y, t) {
   }
   box(ctx, "#fff8c0", x - 2, y - 8, 6, 9)
 }
-function atmosphere(ctx, t, night, hp, view, land) {
-  ctx.save()
-  ctx.translate(view.x, view.y)
-  if (night) box(ctx, "#10164b9e", 0, 0, 1280, 720)
-  else {
-    light(ctx, 305, 128, 536, "#ffed9325")
-    light(ctx, 956, 548, 490, "#ffbd6815")
-  }
-  const shade = ctx.createRadialGradient(640, 360, 235, 640, 360, 735)
-  shade.addColorStop(0, "#09072700")
-  shade.addColorStop(1, night ? "#0b0821ce" : "#0b192091")
-  box(ctx, shade, 0, 0, 1280, 720)
-  ctx.restore()
-  if (night) {
+function atmosphere(ctx, t, sky, hp, view, land) {
+  const { night, dusk } = sky
+  shadeValley(ctx, view, sky, tools)
+  if (night || dusk > 0) {
+    ctx.save()
+    ctx.globalAlpha = night ? 1 : Math.min(1, dusk * 2)
     light(ctx, 640, 343, 170, "#ffae535e")
     for (const [x, y] of [
       [578, 357],
@@ -93,8 +90,9 @@ function atmosphere(ctx, t, night, hp, view, land) {
       box(ctx, "#fff9a6", x - 3, y - 5, 6, 10)
       light(ctx, x, y, 32, "#ffac3399")
     }
+    for (const x of [606, 674]) fire(ctx, x, 370, t)
+    ctx.restore()
   }
-  for (const x of [606, 674]) fire(ctx, x, 370, t)
   if (hp < 0.55) fire(ctx, 576, 315, t)
   if (hp < 0.3) fire(ctx, 689, 311, t)
   pennon(ctx, t)
@@ -297,6 +295,7 @@ function actor(ctx, entity, scene, mine, t, night) {
     return
   }
   const foot = y + 10
+  shadow(ctx, scene.sky, x, foot, figureHeight(role), 18)
   if (night && entity.role) light(ctx, x, y, 115, "#ffba4d65")
   if (mine) {
     oval(ctx, x, foot, 34, 15, "#ffec5533", "#704919", 5)
@@ -412,19 +411,22 @@ export function landPainting(ctx) {
   return scenes.get(ctx)?.ground
 }
 
-export function draw(ctx, state, myId, timeMs, hoverSiteId, chosen) {
+export function draw(ctx, state, myId, timeMs, hoverSiteId, chosen, signals) {
   if (!scenes.has(ctx)) scenes.set(ctx, { actors: new Map(), effects: new Map() })
   const scene = scenes.get(ctx)
   if (state.terrainSeed !== scene.seed) scene.effects.clear()
-  const night = state.phase === "night" || state.phase === "over"
+  scene.sky = daylight(state)
+  const { night } = scene.sky
   const t = timeMs
   ctx.save()
   ctx.imageSmoothingEnabled = false
   const view = camera(state.players.find((p) => p.id === myId))
   ctx.translate(-view.x, -view.y)
-  ground(ctx, scene, state, view)
-  atmosphere(ctx, t, night, state.hp / state.maxHp, view, state.land)
-  landmarks(ctx, state, t, view, { light, label, oval, box, hpBar })
+  ground(ctx, scene, state, view, t, tools)
+  shadow(ctx, scene.sky, 640, 370, 168, 70)
+  if (view.x < 880 && view.x > -870 && view.y > -410 && view.y < 395) stockpiles(ctx, state, t, tools)
+  atmosphere(ctx, t, scene.sky, state.hp / state.maxHp, view, state.land)
+  landmarks(ctx, state, t, view, scene.sky, tools)
   for (const lane of state.lanes) warning(ctx, lane, t, !night)
   for (const fx of state.effects) {
     if (!scene.effects.has(fx.id)) scene.effects.set(fx.id, { fx, start: t })
@@ -432,6 +434,7 @@ export function draw(ctx, state, myId, timeMs, hoverSiteId, chosen) {
   for (const site of state.sites) {
     const built = state.effects.find((fx) => fx.kind === "build" && fx.tx === site.x && fx.ty === site.y)
     const progress = built ? Math.min(1, (t - scene.effects.get(built.id).start + 90) / 420) : 1
+    if (site.kind) shadow(ctx, scene.sky, site.x, site.y, site.kind === "tower" ? 112 : 38, 29)
     pad(
       ctx,
       site,
@@ -453,6 +456,7 @@ export function draw(ctx, state, myId, timeMs, hoverSiteId, chosen) {
   const hero = state.players.find((p) => p.id === myId)
   if (hero) actor(ctx, hero, scene, true, t, night)
   nameplates(ctx, state.players, myId, t, view)
+  paintSignals(ctx, signals, t, state, tools)
   scene.actors = scene.next
   for (const [id, { fx, start }] of scene.effects) {
     const p = (t - start) / 580

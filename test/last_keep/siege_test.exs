@@ -27,6 +27,7 @@ defmodule LastKeep.SiegeTest do
     view = Siege.view(s)
     assert view.phase == "build"
     assert view.time == 0
+    assert view.retaliation == nil
     assert Enum.map(view.lanes, & &1.count) == [3, 0, 0, 3]
     assert [%{id: "1", role: "knight", name: "Ada"}] = view.players
     assert Jason.decode!(Jason.encode!(view))["wood"] == 12
@@ -37,9 +38,14 @@ defmodule LastKeep.SiegeTest do
     assert Enum.all?(opening.enemies, &(&1.kind == "goblin"))
 
     {_, arrivals} =
-      Enum.reduce(1..56, {opening, opening.enemies}, fn _, {last, acc} ->
+      Enum.reduce(1..56, {opening, Siege.view(opening).enemies}, fn _, {last, acc} ->
         now = Siege.tick(last)
-        new = Enum.reject(now.enemies, fn e -> Enum.any?(last.enemies, &(&1.id == e.id)) end)
+
+        new =
+          Enum.reject(Siege.view(now).enemies, fn e ->
+            Enum.any?(last.enemies, &(&1.id == e.id))
+          end)
+
         {now, new ++ acc}
       end)
 
@@ -184,9 +190,10 @@ defmodule LastKeep.SiegeTest do
       clear = fight(match(role), ["strike"])
       assert clear.phase == "build"
       assert clear.kills == 6 and clear.wave == 2 and clear.wood == 22
-      assert Siege.view(clear).time == 12
-      assert advance(clear, 239).phase == "build"
-      next = advance(clear, 240)
+      assert Siege.view(clear).time == 60
+      last = advance(clear, 1199)
+      assert last.phase == "build"
+      next = Siege.tick(last)
       assert next.phase == "night"
       assert Enum.any?(next.enemies, &(&1.kind == "wolf"))
     end
@@ -194,12 +201,41 @@ defmodule LastKeep.SiegeTest do
     party = Siege.join(match(), "2", "Bo", "ranger")
     loss = fight(party, [])
     assert loss.hp == 0 and loss.phase == "over"
+    assert %{time: 0, dayLength: 0, dayRemaining: +0.0} = Siege.view(loss)
     assert build(loss, "repair", 0) == loss
     assert act(loss, "start") == loss
     fresh = act(loss, "restart")
     assert fresh.hp == 300 and fresh.tick == loss.tick
     assert fresh.players == party.players
     assert fresh.enemies == [] and fresh.effects == []
+  end
+
+  test "each land waits for the first horn, then counts down at 20 Hz until night" do
+    for {seconds, land} <- Enum.with_index([60, 55, 50, 45, 45], 1) do
+      opening = Siege.new(15, land) |> Siege.join("1", "Ada", "knight") |> advance(1201)
+
+      assert %{phase: "build", time: 0, dayLength: 0, dayRemaining: +0.0} = Siege.view(opening)
+
+      dawn = hunt_hexer(opening)
+      full = seconds * 1.0
+
+      assert %{phase: "build", wave: 2, time: ^seconds, dayLength: ^seconds, dayRemaining: ^full} =
+               Siege.view(dawn)
+
+      assert %{time: ^seconds, dayLength: ^seconds, dayRemaining: remaining} =
+               Siege.view(Siege.tick(dawn))
+
+      assert remaining == seconds - 0.05
+      last = advance(dawn, seconds * 20 - 1)
+
+      assert %{phase: "build", time: 1, dayLength: ^seconds, dayRemaining: 0.05} =
+               Siege.view(last)
+
+      for night <- [act(dawn, "start"), Siege.tick(last)] do
+        assert %{phase: "night", time: 0, dayLength: 0, dayRemaining: +0.0} = Siege.view(night)
+        assert night.enemies != []
+      end
+    end
   end
 
   test "defending a threatened side buys time and a tower can kill, even while heroes are away" do
@@ -326,7 +362,9 @@ defmodule LastKeep.SiegeTest do
     dawn = match("ranger") |> fight(["strike"])
     assert %{x: x, y: y} = Siege.view(dawn).cache
     assert Siege.view(act(dawn, "start")).cache == nil
-    assert Siege.view(advance(dawn, 240)).cache == nil
+    last = advance(dawn, 1199)
+    assert Siege.view(last).cache == dawn.cache
+    assert Siege.view(Siege.tick(last)).cache == nil
     assert advance(dawn, 1).wood == dawn.wood
     party = Siege.join(dawn, "2", "Bo", "mage")
     players = Map.new(party.players, fn {id, p} -> {id, %{p | x: x + 48, y: y}} end)

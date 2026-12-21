@@ -450,9 +450,42 @@ kbd,
   display: none;
 }
 #clock {
-  width: calc(var(--medal) * 0.85);
-  height: calc(var(--medal) * 0.85);
-  border-color: #1c1822;
+  width: calc(var(--medal) * 1.7);
+  height: calc(var(--medal) * 0.82);
+  border-radius: 50% 50% 24% 24% / 80% 80% 20% 20%;
+  pointer-events: auto;
+  box-shadow:
+    0 0 0 1px #e6b874,
+    0 2px 6px #091128;
+}
+#clock canvas {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  filter: none;
+}
+#clock b {
+  bottom: -1.6em;
+}
+#clock:not(:hover, :focus, :active) b {
+  display: none;
+}
+#keep.alarm,
+#beacon[data-icon="keep"] {
+  animation: alarm 0.58s infinite alternate;
+  --beacon: #ff6a3d;
+}
+@keyframes alarm {
+  to {
+    filter: drop-shadow(0 0 9px #ff4821) brightness(1.38);
+  }
+}
+#news {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
 }
 #horn {
   background: radial-gradient(#8f4e22, #452220);
@@ -576,6 +609,9 @@ meter::-moz-meter-bar {
   display: grid;
   place-items: center;
   rotate: var(--angle);
+}
+#beacon[data-icon="gate"] {
+  --beacon: #ff5954;
 }
 #beacon[data-icon="hexer"] {
   --beacon: #ffa8ff;

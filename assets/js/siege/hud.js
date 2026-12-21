@@ -1,3 +1,5 @@
+import { daylight, keep, threat } from "./signals.js"
+import { paintClock } from "./sky.js"
 import { icon } from "./icons.js"
 import { nearby } from "./atlas.js"
 
@@ -14,6 +16,7 @@ const claims = {
   shrine: "Heal party and keep",
   ruin: "Search ruins"
 }
+const conditions = { dawn: "Survive night one", night: "Survive night two", outpost: "Reclaim a village" }
 const builds = ["wall", "tower", "repair"]
 const perks = ["might", "haste", "vigor"]
 
@@ -112,6 +115,8 @@ export function createHud(command, message, paintMap) {
     signal,
     gate
   let purseUntil = 0
+  let alarmUntil = 0
+  let retaliationUntil = 0
 
   for (const node of document.querySelectorAll("[data-icon]")) glyph(node, node.dataset.icon)
   for (const button of document.querySelectorAll("#match .coin")) {
@@ -231,13 +236,14 @@ export function createHud(command, message, paintMap) {
     }
   }
 
-  function observe(view, hero, before, now) {
+  function observe(view, hero, before, now, changes) {
     state = view
     me = hero
     const reset = before?.terrainSeed !== state.terrainSeed
     const { phase, wave, wood, stone, hp, maxHp, time } = state
     const finished = ["over", "won"].includes(phase)
     if (reset) {
+      alarmUntil = retaliationUntil = 0
       const [weapon, special, skillName, power, powerName] = abilities[me.role]
       glyph(strike, weapon)
       glyph(skill, special)
@@ -270,7 +276,16 @@ export function createHud(command, message, paintMap) {
     $("#progress").textContent = view.liberated + "/4"
     $("#map-toggle").setAttribute("aria-label", "Map · " + view.landName + " · " + view.liberated + "/4")
     const night = phase === "night"
-    glyph(clock, night ? "moon" : "sun")
+    const sky = daylight(view)
+    paintClock(clock, sky)
+    const bell = changes.find((s) => s.kind === "bell")
+    if (bell) {
+      clock.dataset.bell = bell.seconds
+      clock.animate([{ boxShadow: "0 0 0 2px #fff3a7, 0 0 12px 4px #ff9833" }, { boxShadow: "0 0 0 13px #fff3a700" }], {
+        duration: 1000
+      })
+    }
+    if (sky.stage !== "dusk" || time > 12) delete clock.dataset.bell
     clock.setAttribute("aria-label", (night ? "Night " : "Prepare ") + wave + (time ? " · " + time + "s" : ""))
     clock.querySelector("b").textContent = time ? time + "s" : wave
     $("#horn").hidden = phase !== "build"
@@ -292,19 +307,30 @@ export function createHud(command, message, paintMap) {
       glyph(claim, locked ? "lock" : location.kind)
       claim.setAttribute("aria-label", locked ? "Need 2 stone · Find a mine" : claims[location.kind])
     }
-    signal = state.enemies.find((e) => e.kind === "hexer") || state.cache
+    if (changes.some((s) => s.kind === "damage")) alarmUntil = now + 1500
+    if (changes.some((s) => s.kind === "retaliate")) retaliationUntil = now + 2800
+    const danger = night && (threat(state) || now < alarmUntil)
+    $("#keep").classList.toggle("alarm", !!danger)
+    const far = Math.hypot(me.x - keep.x, me.y - keep.y) > 540
+    const road = state.lanes[state.retaliation]
+    if (danger && far) signal = { ...keep, kind: "keep" }
+    else if (road && now < retaliationUntil) signal = { ...road, kind: "gate" }
+    else signal = state.enemies.find((e) => e.kind === "hexer") || state.cache
     beacon.hidden = !signal || finished
     if (signal) {
       glyph(beacon, signal.kind || "chest")
-      beacon.setAttribute("aria-label", signal.kind ? "Hexer" : "Dawn chest · +4 timber")
+      const names = { hexer: "Hexer", keep: "Keep under attack", gate: "Retaliation" }
+      beacon.setAttribute("aria-label", names[signal.kind] || "Dawn chest · +4 timber")
     }
     gate = view.gates.find((g) => g.hp && Math.hypot(me.x - g.x, me.y - g.y) < 410)
     target.hidden = !gate || !available()
     if (gate) {
-      const sealed = wave === 1 || (view.liberated === 3 && view.lastSeal)
+      const sealed = gate.seals.length > 0
       const ready = me.gateTarget === gate.id
       target.dataset.state = sealed ? "sealed" : ready ? "ready" : "approach"
       target.setAttribute("aria-label", sealed ? "Sealed gate" : ready ? "Strike gate" : "Move closer")
+      target.dataset.seals = gate.seals.join(" ")
+      target.setAttribute("aria-description", gate.seals.map((key) => conditions[key]).join(" · "))
     }
     strike.classList.toggle("locked-on", me.gateTarget != null)
     if (!atlas.hidden) paintMap()
@@ -316,7 +342,7 @@ export function createHud(command, message, paintMap) {
       y = player.y - lens.y
     if (!star.hidden) {
       const high = y < (touch.matches ? 294 : 230)
-      position(star, high ? x - 112 : x, high ? y - 32 : y - (touch.matches ? 134 : 120))
+      position(star, high ? x - 112 : x, high ? Math.max(164, y - 32) : y - (touch.matches ? 134 : 120))
     }
     if (!claim.hidden) position(claim, x + (touch.matches ? 102 : 80), y - 18)
     if (!beacon.hidden) {

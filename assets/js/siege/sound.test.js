@@ -2,7 +2,7 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { sound } from "./sound.js"
 
-function recording(t, preference = "on") {
+function recording(t, preference = "on", stereo = true) {
   const tones = []
   const listeners = {}
   const button = {
@@ -11,39 +11,73 @@ function recording(t, preference = "on") {
     }
   }
   const channels = []
+  const active = new Map()
+  let ctx
+  function source(tone) {
+    return {
+      frequency: {
+        setValueAtTime(hz) {
+          tone.hz = hz
+        },
+        exponentialRampToValueAtTime(hz) {
+          tone.end = hz
+        }
+      },
+      connect(node) {
+        this.target = node
+        return node
+      },
+      start(when) {
+        const pan = this.target.target?.pan?.value || 0
+        tones.push({ ...tone, when, pan, type: this.type, volume: this.target.gain.peak })
+      },
+      stop(when) {
+        active.set(this, when)
+      }
+    }
+  }
   class AudioContext {
+    constructor() {
+      ctx = this
+      if (!stereo) this.createStereoPanner = undefined
+    }
     currentTime = 0
+    sampleRate = 44100
+    createStereoPanner() {
+      return { pan: {}, connect: (dst) => dst }
+    }
+    createBuffer(_channels, length) {
+      const samples = new Float32Array(length)
+      return { getChannelData: () => samples }
+    }
+    createBufferSource() {
+      return source({ wind: true })
+    }
     destination = {}
     createGain() {
       const gain = {
         setValueAtTime() {},
-        linearRampToValueAtTime() {},
+        linearRampToValueAtTime(v) {
+          this.peak = Math.max(this.peak || 0, v)
+        },
         exponentialRampToValueAtTime() {},
         setTargetAtTime(value) {
           this.target = value
         }
       }
-      const node = { gain, connect: (dst) => dst, disconnect() {} }
+      const node = {
+        gain,
+        connect(dst) {
+          this.target = dst
+          return dst
+        },
+        disconnect() {}
+      }
       channels.push(node)
       return node
     }
     createOscillator() {
-      const tone = {}
-      return {
-        frequency: {
-          setValueAtTime(hz) {
-            tone.hz = hz
-          },
-          exponentialRampToValueAtTime(hz) {
-            tone.end = hz
-          }
-        },
-        connect: (dst) => dst,
-        start(when) {
-          tones.push({ ...tone, when })
-        },
-        stop() {}
-      }
+      return source({})
     }
   }
   globalThis.AudioContext = AudioContext
@@ -53,14 +87,27 @@ function recording(t, preference = "on") {
       listeners[key] = fn
     }
   }
-  globalThis.document = { hidden: false }
+  globalThis.document = { hidden: false, addEventListener: window.addEventListener }
   globalThis.localStorage = {
     getItem: () => preference,
     setItem: (key, value) => {
       preference = value
     }
   }
-  t.mock.method(globalThis, "setInterval", () => {})
+  t.mock.method(globalThis, "setInterval", (callback, ms) => {
+    listeners.beat = () => {
+      advance(ms / 1000)
+      callback()
+    }
+  })
+  function advance(seconds) {
+    ctx.currentTime += seconds
+    for (const [node, end] of active) {
+      if (end > ctx.currentTime) continue
+      node.onended?.()
+      active.delete(node)
+    }
+  }
   t.after(() => {
     delete globalThis.AudioContext
     delete globalThis.window
@@ -68,7 +115,7 @@ function recording(t, preference = "on") {
     delete globalThis.localStorage
   })
   const player = sound(button)
-  return { player, button, tones, channels, listeners }
+  return { player, button, tones, channels, listeners, advance, active }
 }
 
 const level = { hero: 3, kind: "level" }
@@ -158,4 +205,187 @@ test("loading muted and hiding the tab both consume effects without replay", (t)
   document.hidden = false
   player.update(next, 3, [])
   assert.equal(tones.length, 0)
+})
+
+const valley = {
+  ...day,
+  dayLength: 0,
+  dayRemaining: 0,
+  players: [
+    { id: 2, x: -420, y: 120 },
+    { id: 3, x: 640, y: 455 }
+  ],
+  landmarks: [],
+  gates: [],
+  enemies: [],
+  lanes: []
+}
+
+test("dusk bells climb at the three thresholds and silence the melody between tolls", (t) => {
+  const { player, listeners, tones, advance } = recording(t)
+  listeners.pointerdown()
+  player.update(valley, 3, [], true)
+  for (const [seconds, pitch] of [
+    [12, 294],
+    [6, 392],
+    [2, 440]
+  ]) {
+    const view = { ...valley, dayLength: 36, dayRemaining: seconds }
+    const bell = { kind: "bell", seconds }
+    player.update(view, 3, [], false, [bell, bell])
+    assert.equal(tones.filter((n) => n.hz === pitch).length, 1)
+    assert.ok(tones.some((n) => n.hz > pitch * 2))
+    tones.length = 0
+    advance(0.05)
+    player.update(view, 3)
+    listeners.beat()
+    assert.deepEqual(tones, [])
+    advance(3)
+  }
+})
+
+test("untimed exploration has occasional birds and wind, night has distant directional drums", (t) => {
+  const { player, listeners, tones } = recording(t)
+  listeners.pointerdown()
+  player.update(valley, 3, [], true)
+  for (let i = 0; i < 48; i++) listeners.beat()
+  const birds = tones.filter((n) => n.hz > 1500 && n.hz !== n.end)
+  assert.ok(birds.length >= 2 && birds.length <= 10)
+  assert.ok(tones.some((n) => n.wind))
+  assert.ok(tones.every((n) => n.volume > 0 && n.volume < 0.05))
+  const enemies = [{ lane: 0, x: -220, y: 20 }]
+  player.update({ ...valley, phase: "night", enemies }, 3)
+  tones.length = 0
+  for (let i = 0; i < 32; i++) listeners.beat()
+  const drums = tones.filter((n) => n.hz < 150 && n.end < n.hz)
+  assert.ok(drums.length >= 2 && drums.length < 16)
+  assert.ok(drums.every((n) => n.pan < 0))
+  assert.ok(!tones.some((n) => n.wind || n.hz > 1500))
+})
+
+test("a nearby landmark has its own motif, and claiming it brings that motif forward", (t) => {
+  const { player, listeners, tones, advance } = recording(t)
+  listeners.pointerdown()
+  const motifs = new Set()
+  for (const place of ["mine", "village", "ruin", "shrine"]) {
+    const far = { kind: place, x: 1200, y: 465, claimed: false }
+    player.update({ ...valley, landmarks: [far] }, 3, [], true)
+    listeners.beat()
+    assert.ok(tones.every((n) => !n.pan))
+    tones.length = 0
+    const here = { ...far, x: 735 }
+    const view = { ...valley, landmarks: [here] }
+    player.update(view, 3)
+    listeners.beat()
+    const nearby = tones.filter((n) => n.pan > 0)
+    assert.ok(nearby.length, place)
+    motifs.add(nearby.map((n) => n.hz).join(","))
+    tones.length = 0
+    player.update(view, 3, [], false, [{ kind: "claim", place, x: 735, y: 465 }])
+    const claimed = tones.find((n) => n.hz === nearby[0].hz)
+    assert.ok(claimed?.volume > nearby[0].volume, place)
+    tones.length = 0
+    advance(8)
+  }
+  assert.equal(motifs.size, 4)
+})
+
+test("a seal murmurs nearby, rattles open and gives way to a pause and rising road chord", (t) => {
+  const { player, listeners, tones, advance } = recording(t)
+  listeners.pointerdown()
+  const gate = { x: 500, y: 455, id: 0, hp: 100, seals: ["outpost", "night"] }
+  player.update({ ...valley, gates: [gate] }, 3, [], true)
+  listeners.beat()
+  assert.ok(tones.some((n) => n.pan < 0 && n.hz < 200))
+  tones.length = 0
+  const view = { ...valley, gates: [{ ...gate, seals: [] }] }
+  player.update(view, 3, [], false, [{ ...gate, kind: "unlock" }])
+  assert.ok(tones.length >= 3 && tones.every((n) => n.pan < 0))
+  assert.ok(tones[0].when < tones[1].when)
+  tones.length = 0
+  advance(1)
+  player.update(view, 3, [], false, [{ ...gate, kind: "gateHit" }])
+  assert.ok(tones.some((n) => n.pan < 0 && n.end < n.hz))
+  tones.length = 0
+  advance(1)
+  const broken = { ...view, gates: [], effects: [{ id: 7, kind: "burst" }] }
+  player.update(broken, 3, [], false, [
+    { ...gate, kind: "gateHit" },
+    { ...gate, kind: "liberate" },
+    { kind: "retaliate", x: 1780, y: 80 }
+  ])
+  const collapse = tones[0]
+  assert.ok(collapse.hz < 200 && collapse.end < collapse.hz)
+  assert.equal(tones.filter((n) => n.when === collapse.when).length, 1)
+  const road = tones.filter((n) => n.pan < 0 && n.when > collapse.when)
+  assert.ok(road.length >= 3 && road[0].when > collapse.when + 0.4)
+  assert.ok(road[0].hz < road[1].hz && road[1].hz < road[2].hz)
+  assert.ok(tones.some((n) => n.pan > 0 && n.when > road[2].when))
+  tones.length = 0
+  advance(0.05)
+  player.update({ ...broken, effects: [{ id: 8, kind: "hit" }] }, 3)
+  listeners.beat()
+  assert.deepEqual(tones, [])
+})
+
+test("offscreen threats and keep damage are distinct and repeated hits have a voice limit", (t) => {
+  const { player, listeners, tones, advance, active } = recording(t)
+  listeners.pointerdown()
+  player.update(valley, 3, [], true)
+  const damage = { kind: "damage", x: 640, y: 360 }
+  const alarm = { kind: "alarm", x: 1780, y: 350, lane: 1 }
+  player.update(valley, 3, [], false, [alarm])
+  const approach = tones.splice(0)
+  assert.ok(approach.length && approach.every((n) => n.pan > 0))
+  player.update(valley, 3, [], false, [damage])
+  assert.ok(tones.length && tones.every((n) => n.pan === 0))
+  assert.notDeepEqual(
+    tones.map((n) => n.hz),
+    approach.map((n) => n.hz)
+  )
+  tones.length = 0
+  for (let tick = 0; tick < 60; tick++) {
+    const effects = Array.from({ length: 10 }, (_, i) => ({ id: tick * 10 + i + 1, kind: "hit" }))
+    player.update({ ...valley, effects }, 3, [], false, [alarm, damage])
+    assert.ok(active.size <= 32)
+    advance(0.05)
+  }
+  assert.ok(tones.filter((n) => n.pan > 0).length <= approach.length)
+  assert.ok(tones.length < 100)
+  advance(5)
+  assert.equal(active.size, 0)
+})
+
+test("mono playback skips old cues on reset, hides at once, and gives a chest its own sound", (t) => {
+  const { player, listeners, tones, channels, button, advance, active } = recording(t, "on", false)
+  listeners.pointerdown()
+  const open = [{ kind: "chest", x: 990, y: 320 }]
+  player.update(valley, 3, [], true, open)
+  assert.deepEqual(tones, [])
+  const effects = [{ id: 1, kind: "build", amount: 4 }]
+  player.update({ ...valley, effects }, 3, [], false, open)
+  assert.ok(tones.length > 0)
+  assert.ok(tones.every((n) => !n.pan && n.hz !== 215))
+  tones.length = 0
+  document.hidden = true
+  listeners.visibilitychange()
+  assert.equal(channels[0].gain.target, 0)
+  advance(0.05)
+  assert.equal(active.size, 0)
+  const pending = [{ kind: "liberate", x: -100, y: 360 }]
+  player.update(valley, 3, [], false, pending)
+  listeners.beat()
+  document.hidden = false
+  listeners.visibilitychange()
+  player.update(valley, 3)
+  assert.deepEqual(tones, [])
+  player.update(valley, 3, [], false, pending)
+  assert.ok(tones.length > 0)
+  tones.length = 0
+  button.onclick()
+  advance(0.05)
+  assert.equal(active.size, 0)
+  player.update(valley, 3, [], false, open)
+  listeners.beat()
+  assert.deepEqual(tones, [])
 })

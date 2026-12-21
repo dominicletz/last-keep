@@ -1,4 +1,6 @@
 import { createHud } from "./siege/hud.js"
+import { landSignals } from "./siege/signals.js"
+import { visibleSignals } from "./siege/land-effects.js"
 import { rewards } from "./siege/rewards.js"
 import { celebrate } from "./siege/celebration.js"
 import { paintChart } from "./siege/atlas.js"
@@ -30,6 +32,7 @@ let camera = { x: 0, y: 0 }
 const lands = ["Greenlands", "Frostlands", "Ashlands", "Drowned Kingdom", "Dark Citadel"]
 let hud, input, tipTimer
 let celebrations = []
+let signals = []
 const finds = {
   mine: "Mined 2 stone",
   village: "Outpost secured · Gate revealed · +2 timber each dawn",
@@ -44,7 +47,8 @@ function showMap() {
     (seal(view) || "Destroy the four gates.") +
     " · " +
     Math.round(view.explored.length / 6.4) +
-    "% explored"
+    "% explored" +
+    (view.time ? " · " + view.time + "s" : "")
   paintChart($("#chart"), view, id, true, landPainting(context), waypoint)
 }
 $("#chart").onclick = (event) => {
@@ -94,21 +98,25 @@ function update(view) {
   const me = view.players.find((p) => p.id === id)
   if (!me) return
   const events = rewards(last, view)
+  const changes = landSignals(last, view)
   if (!last) {
     waypoint = null
     celebrations = []
+    signals = []
+    $("#news").textContent = ""
     message("")
   } else {
-    const claimed = view.landmarks.find(
-      (p) => p.claimed && last.landmarks.some((prev) => prev.id === p.id && !prev.claimed)
-    )
-    if (claimed) message(finds[claimed.kind])
     if (me.hp === 0 && last.players.find((p) => p.id === id)?.hp) message("Fallen · Returning shortly")
-    if (view.liberated > last.liberated) message("Gate shattered · Road secured")
+  }
+  for (const change of changes) {
+    if (change.kind === "claim") $("#news").textContent = finds[change.place]
+    if (change.kind === "liberate") $("#news").textContent = "Gate shattered · Road secured"
+    if (change.kind === "alarm") $("#news").textContent = "Keep under attack"
+    signals.push({ ...change, start: received })
   }
   for (const event of events) celebrations.push({ ...event, start: received })
-  audio.update(view, id, events, !last)
-  hud.observe(view, me, last, received)
+  audio.update(view, id, events, !last, changes)
+  hud.observe(view, me, last, received, changes)
   field.setAttribute(
     "aria-label",
     view.players.map((p) => p.name + " " + p.role).join(", ") +
@@ -167,7 +175,8 @@ function frame(now) {
             enemies: blend(last.enemies, state.enemies, t)
           }
         : state
-    camera = draw(context, scene, id, now, hud.hover, hud.chosen)
+    if (signals.length) signals = visibleSignals(signals, now)
+    camera = draw(context, scene, id, now, hud.hover, hud.chosen, signals)
     const me = scene.players.find((p) => p.id === id)
     hud.place(scene, me, camera)
     if (celebrations.length || hud.perk) {
