@@ -3655,12 +3655,15 @@ async function liberateRoad(browser) {
     const village = await walkSiegeRoad(host, "village")
     await expect(host.locator("#claim")).toBeVisible()
     await host.click("#claim")
-    await guest.waitForFunction(({ id, stone }) => {
-      const { view } = window.__siege
-      return view.stone === stone && view.landmarks.some(p => p.id === id && p.claimed)
-    }, { id: village.id, stone: before.stone })
-    expect(await guest.evaluate(() => window.__siege.view.wood)).toBe(before.wood)
-    expect(await host.evaluate(() => window.__siege.view.outpostIncome)).toBe(2)
+    await Promise.all([host, guest].map(async page => {
+      await page.waitForFunction(({ id, stone }) => {
+        const { view } = window.__siege
+        return view.stone === stone && view.landmarks.some(p => p.id === id && p.claimed)
+      }, { id: village.id, stone: before.stone })
+      const view = await page.evaluate(() => window.__siege.view)
+      expect(view.wood).toBe(before.wood)
+      expect(view.outpostIncome).toBe(2)
+    }))
     await host.screenshot({ path: shot("siege-outpost.png") })
     const gate = await walkSiegeRoad(host, "gate")
     expect(gate.hp).toBeGreaterThan(0)
@@ -3727,6 +3730,7 @@ async function liberateRoad(browser) {
     await guest.waitForFunction(gate => window.__siege.view.gates.find(g => g.id === gate.id).hp < gate.hp, gate)
     await guest.screenshot({ path: shot("siege-cracked.png") })
     await guest.keyboard.down("Space")
+    await expect(guest.locator("#beacon")).toHaveAccessibleName("Retaliation")
     for (const page of [host, guest]) {
       await expect(page.locator("#map-toggle")).toHaveAccessibleName(/1\/4/)
       await page.keyboard.press("m")
@@ -3747,7 +3751,6 @@ async function liberateRoad(browser) {
     expect(road.slice(-4).map(n => n.hz)).toEqual([145, 262, 330, 392])
     expect(road.at(-3).at - road.at(-4).at).toBeGreaterThan(0.4)
     await guest.screenshot({ path: shot("siege-liberated.png") })
-    await expect(guest.locator("#beacon")).toHaveAccessibleName("Retaliation")
     await guest.waitForFunction(t => window.__siege.view.tick > t + 50, await guest.evaluate(() => window.__siege.view.tick))
     await guest.screenshot({ path: shot("siege-restored.png") })
     expect(errors).toEqual([])
