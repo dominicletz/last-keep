@@ -156,7 +156,8 @@ defmodule LastKeep.Siege.LandTest do
     assert Enum.all?(Siege.view(won).gates, &(&1.seals == []))
     assert won.enemies == [] and won.plan == []
     assert act(won, "start") == won
-    fresh = act(won, "next")
+    assert act(won, "next") == won
+    fresh = won |> act("recall") |> act("next")
     assert fresh.land == 2 and fresh.landName == "Frostlands"
     assert fresh.players["a"].might == 1
     assert fresh.players["a"].hp == 180
@@ -164,6 +165,109 @@ defmodule LastKeep.Siege.LandTest do
     assert Siege.view(fresh).gates == []
     assert fresh.wave == 1 and fresh.phase == "build"
     assert act(fresh, "next") == fresh
+  end
+
+  test "the last gate restores everyone, leaving the roads open until someone boards" do
+    day = start() |> settlement() |> act("recall") |> night()
+    assert Siege.view(day).ship == nil
+    three = Enum.reduce([3, 2, 0], day, fn n, s -> assault(s, Enum.at(s.gates, n)) end)
+    safe = three |> act("recall") |> defend()
+    final = Enum.at(safe.gates, 1)
+
+    raid =
+      safe
+      |> travel(final)
+      |> Siege.join("b", "Bo", "mage")
+      |> act("start")
+
+    assert raid.enemies != []
+
+    won =
+      raid
+      |> update_in(
+        [:players, "b"],
+        &%{&1 | hp: 0, revive: raid.tick + 100, recall: raid.tick + 80}
+      )
+      |> assault(final)
+
+    assert %{phase: "won", ship: ship, enemies: [], cache: nil} = Siege.view(won)
+    assert won.hp == won.maxHp
+    assert Enum.all?(won.players, fn {_, p} -> p.hp == p.maxHp and p.recall == 0 end)
+    assert Enum.all?(Siege.view(won).players, &(!&1.canSail))
+
+    for action <- ~w(start next restart strike skill ultimate dash) do
+      assert act(won, action) == won
+    end
+
+    assert Siege.command(won, "a", %{"action" => "build", "kind" => "wall", "site" => 0}) == won
+
+    rested = Enum.reduce(1..1500, won, fn _, s -> Siege.tick(s) end)
+    assert rested.phase == "won" and rested.wave == won.wave
+    assert rested.time == 0 and rested.enemies == [] and rested.effects == []
+
+    ruin = Enum.at(rested.landmarks, 6)
+    scout = rested |> travel(ruin) |> act("claim")
+    assert MapSet.size(scout.explored) > MapSet.size(won.explored)
+    assert scout.players["b"].points == 1
+    assert act(scout, "claim") == scout
+    equipped = Siege.command(scout, "b", %{"action" => "upgrade", "kind" => "vigor"})
+    assert equipped.players["b"].maxHp == 140
+
+    dock = travel(equipped, ship)
+    assert Enum.find(Siege.view(dock).players, &(&1.id == "a")).canSail
+    assert Siege.command(dock, "b", %{"action" => "next"}) == dock
+    left = travel(dock, ruin)
+    assert act(left, "next") == left
+    home = act(left, "recall")
+    assert Enum.find(Siege.view(home).players, &(&1.id == "a")).canSail
+    assert act(home, "restart") == home
+    voyage = act(home, "next")
+    assert %{phase: "build", land: 2, ship: nil, liberated: 0} = Siege.view(voyage)
+    assert voyage.players["a"].points == 3
+    assert %{hp: 140, vigor: 1, points: 0} = voyage.players["b"]
+    assert act(voyage, "next") == voyage
+  end
+
+  defp full_party do
+    Enum.reduce(1..14, start(), fn n, land ->
+      Siege.join(land, to_string(n), "Mage #{n}", "mage")
+    end)
+  end
+
+  defp recall_party(state) do
+    Enum.reduce(Map.keys(state.players), state, &Siege.command(&2, &1, %{"action" => "recall"}))
+  end
+
+  defp assert_distinct(players) do
+    assert length(players) == 15
+
+    for a <- players, b <- players, a.id != b.id do
+      assert (a.x - b.x) ** 2 + (a.y - b.y) ** 2 >= 55 * 55
+    end
+  end
+
+  test "a full party stays distinct on joining, recalling and reviving at the keep" do
+    party = full_party()
+    assert Siege.join(party, "extra", "Extra", "mage") == party
+    assert_distinct(Siege.view(party).players)
+
+    away = Map.new(party.players, fn {id, p} -> {id, %{p | x: 1400, y: 920}} end)
+    fallen = Map.new(away, fn {id, p} -> {id, %{p | hp: 0, revive: party.tick + 1}} end)
+    home = recall_party(%{party | players: away})
+    revived = Siege.tick(%{party | players: fallen})
+
+    for state <- [home, revived], {id, p} <- state.players do
+      assert p.hp == p.maxHp
+      assert {p.x, p.y} == {party.players[id].x, party.players[id].y}
+      assert (p.x - 640) ** 2 + (p.y - 360) ** 2 <= 156 * 156
+    end
+  end
+
+  test "a full party can recall to distinct berths within reach of the skyship" do
+    won = LastKeep.Siege.Land.break_gate(%{full_party() | gates: []}, 20)
+    players = Siege.view(recall_party(won)).players
+    assert_distinct(players)
+    assert Enum.all?(players, & &1.canSail)
   end
 
   test "the extra wolf appears on the promised lane at the horn or one second after a night siege" do
@@ -262,7 +366,10 @@ defmodule LastKeep.Siege.LandTest do
         won = assault(safe, Enum.at(safe.gates, 1))
         assert won.phase == "won"
         assert won.players["a"].might == land
-        if land == 5, do: won, else: act(won, "next")
+        assert act(won, "next") == won
+        assert act(won, "restart") == won
+        home = act(won, "recall")
+        if land == 5, do: home, else: act(home, "next")
       end)
 
     assert act(finished, "next") == finished

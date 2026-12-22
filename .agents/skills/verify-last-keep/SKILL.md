@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Verify Last Keep
 
+Run `playBySymbols` and `sailTogether`. Compare `siege-mage-stars.png`, `siege-ranger-stars.png`, `siege-workers.png`, `siege-symbol-map.png` and `siege-recall-party.png`. On the phone, check the four flowers in `siege-safe-map.png` and the actions in `siege-crossing-phone.png`. Inspect `siege-peace.png`, both ship screenshots and `siege-crossing.png`. Both recalled heroes must be distinguishable and the boarding button must clear their stars. Compare `siege-flight.png` with `siege-frostlands.png`. Both players arrive with their upgrades and the guest can start a fresh party via Continue.
+
 Run the two-axis delayed walk in `e2e/steer.test.js`. In Classic, `raiseNeedsTheKeep` still needs the stopped pose within 18 units of (−122, −252) in 20 seconds. Early braking must never count as arrival.
 
 Run `watchTheSun` through a full timed day. Check the wood rack and loaded cart, the moving sun, three bell tones, the offscreen keep alarm and recall. Compare `siege-sealed.png`, `siege-cracked.png` and `siege-restored.png` from `liberateRoad`. The moons must clear heroes and the clock on the southern approach. Compare both delivery screenshots for logs crossing behind the star. Both players get twelve more seconds and see the same retaliation road.

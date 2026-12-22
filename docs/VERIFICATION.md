@@ -687,3 +687,11 @@ The icon tests draw every symbol into a pixel grid. The sound tests check mute a
 In [the second P1 production check](https://github.com/dominicletz/last-keep/actions/runs/50935037769/attempts/2), the Classic farmer missed the 18-unit target on both attempts. A browser with 205 ms each way reproduced the orbit. At 148 units per second, the farmer travels about 61 units in that round trip. The walk now releases within 72 units and corrects with short taps. The deadline is still 20 seconds. A position only counts after the server acknowledges key release and two later ticks agree within the original radius. [The steering test](../e2e/steer.test.js) runs both axes with round trips from 0 to 520 ms.
 
 [The co-op check](../e2e/scenarios.js) steers back toward the keep from the current position. It used to hold south even after passing it. Stopped walks sample the server tick independently of the browser paint rate.
+
+## 2026-12-22 P2 class rewards and the skyship
+
+[playBySymbols](../e2e/scenarios.js) checks a phone mage and a desktop ranger in one room. It records the notes each player hears for a shared ruin, checks text drawn on the field and map, and switches back to labels. The [actor tests](../assets/js/siege/actors.test.js) compare weapon, armor and boot pixels through three visual ranks. [Sound tests](../assets/js/siege/sound.test.js) check the class answers, day and night tunes in all five lands, the final road and the first notes on arrival.
+
+[sailTogether](../e2e/scenarios.js) defends twice, breaks all four gates, finds a ruin after victory and recalls both heroes. It checks canceling by touch and Escape, then confirms travel on the desktop with the phone's invitation still open. Both browsers must see the new land with the right upgrades and a new settlement. Continue opens a separate party on the same land.
+
+[LandTest](../test/last_keep/land_test.exs) verifies peace, boarding distance, spacing for fifteen heroes at the keep and the ship and the full campaign reset. [Peace tests](../assets/js/siege/peace.test.js) check workers at home and at claimed villages, retreat at dusk, celebrations and the skyship in flight. [Signal tests](../assets/js/siege/signals.test.js) check space for the boarding button and that a reconnect never repeats the victory or voyage.

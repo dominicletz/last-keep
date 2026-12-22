@@ -1,5 +1,5 @@
 const { test } = require("@playwright/test")
-const { watchTheSun, celebrateRuins, quietControls, liberateRoad, defendRoads, restartSiege, resumeSiege, captionsClearTheBuilds, createKeepsThePage, chopThePine, classSelect, exploreLand, hd2dFlag, heroSilhouettes, holdTheLand, joinFromForm, keepFloorBlocks, matchPaintsWithoutARead, meetTheHermit, oneSeat, paradeShowsEveryKind, pictureGrade, portraitHero, prepareProof, raiseNeedsTheKeep, readTheMap, scoreList, shotsDoNotGrowGeometries, sixSeatMatch, squarePixels, takeTheShrine, theFirstMenuFrameWaitsForNoSheet, theFogEdgeIsNotAFlatFill, townGrows, twoPlayerNight, wakeTheCamp } = require("./scenarios")
+const { sailTogether, playBySymbols, watchTheSun, celebrateRuins, quietControls, liberateRoad, defendRoads, restartSiege, resumeSiege, captionsClearTheBuilds, createKeepsThePage, chopThePine, classSelect, exploreLand, hd2dFlag, heroSilhouettes, holdTheLand, joinFromForm, keepFloorBlocks, matchPaintsWithoutARead, meetTheHermit, oneSeat, paradeShowsEveryKind, pictureGrade, portraitHero, prepareProof, raiseNeedsTheKeep, readTheMap, scoreList, shotsDoNotGrowGeometries, sixSeatMatch, squarePixels, takeTheShrine, theFirstMenuFrameWaitsForNoSheet, theFogEdgeIsNotAFlatFill, townGrows, twoPlayerNight, wakeTheCamp } = require("./scenarios")
 
 test.beforeEach(prepareProof)
 test.use({ viewport: { width: 1280, height: 800 } })
@@ -152,4 +152,12 @@ test("a discovered ruin celebrates once and keeps an upgrade across reload", asy
 test("the sun sets across a full day and a distant keep calls for help", async ({ browser }) => {
   test.setTimeout(180_000)
   await watchTheSun(browser)
+})
+
+test("symbols replace field and map labels while each class hears its own reward", async ({ browser }) => {
+  await playBySymbols(browser)
+})
+
+test("the last gate leaves the party free to explore and sail together", async ({ browser }) => {
+  await sailTogether(browser)
 })

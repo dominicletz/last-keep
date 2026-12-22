@@ -6,7 +6,7 @@ defmodule LastKeep.Siege.Room do
 
   @tick_ms 50
   @grace_ms 15_000
-  @capacity 15
+  @capacity Siege.capacity()
   @stop_motion %{"action" => "move", "x" => 0, "y" => 0}
 
   def start_link({code, grace_ms}), do: start_link({code, grace_ms, 1})

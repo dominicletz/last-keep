@@ -15,7 +15,17 @@ export function threat(view) {
   return view.enemies.find((e) => Math.hypot(e.x - keep.x, e.y - keep.y) < 225 || (e.tx === keep.x && e.ty === keep.y))
 }
 
+export function sailed(before, view) {
+  return (
+    before?.phase === "won" &&
+    view.phase === "build" &&
+    view.terrainSeed !== before.terrainSeed &&
+    view.land === before.land + 1
+  )
+}
+
 export function landSignals(before, view) {
+  if (sailed(before, view)) return [{ kind: "sail", ...before.ship }]
   if (!before || before.terrainSeed !== view.terrainSeed || before.land !== view.land) return []
   const signals = []
   if (view.phase === "build" && before.phase === "build") {
@@ -44,7 +54,25 @@ export function landSignals(before, view) {
     const { x, y } = view.gates.find((g) => g.id === lane) || view.lanes[lane]
     signals.push({ kind: "retaliate", x, y, lane })
   }
+  if (view.phase === "won" && before.phase !== "won") signals.push({ kind: "victory" })
   return signals
+}
+
+export function boardingPosition({ x, y }, players, hero, camera) {
+  const slots = [
+    [x + 132, y - 62],
+    [x, y - 195],
+    [x - 134, y - 62],
+    [x, y + 68]
+  ]
+  const visible = slots.filter(([, v]) => v > camera.y + 60 && v < camera.y + 663)
+  const clear = ([u, v], p) =>
+    Math.abs(u - p.x) > 84 || p.y < v - 51 || p.y > v + (p.id === hero.id && p.points ? 220 : 130)
+  return (
+    visible.find((slot) => players.every((p) => clear(slot, p))) ||
+    visible.find((slot) => clear(slot, hero)) ||
+    visible[0]
+  )
 }
 
 export function sealPosition({ x, y }, count, players, camera) {

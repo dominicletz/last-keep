@@ -165,7 +165,22 @@ defmodule LastKeep.Siege.Land do
   def break_gate(state, hz) do
     case Enum.find(state.gates, &(&1.hp > 0)) do
       nil ->
-        %{state | phase: "won", time: 0, plan: [], enemies: [], cache: nil, retaliation: nil}
+        players =
+          Map.new(state.players, fn {id, p} ->
+            {id, %{p | hp: p.maxHp, revive: 0, recall: 0}}
+          end)
+
+        %{
+          state
+          | phase: "won",
+            players: players,
+            hp: state.maxHp,
+            time: 0,
+            plan: [],
+            enemies: [],
+            cache: nil,
+            retaliation: nil
+        }
 
       gate ->
         {at, time} =

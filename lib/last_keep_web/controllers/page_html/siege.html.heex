@@ -54,6 +54,12 @@
   <p>
     Reclaim a village and survive night two to unseal the final gate. Destroy all four to unlock the next land. Only the next starting land is saved on this browser. Heroes carry upgrades when the party travels together.
   </p>
+  <p>
+    Once the land is free, explore at your own pace. Recall with B, then tap the skyship or press F to choose when to sail. The whole party travels together.
+  </p>
+  <p>
+    The eye on the map switches to symbols only. Tap the scroll in the same spot to restore words and numbers.
+  </p>
   <form method="dialog"><button class="gold">Got it</button></form>
 </dialog>
 <section id="match" hidden>
@@ -87,7 +93,10 @@
   </div>
   <div id="beacon" role="img" hidden></div>
   <div id="target" role="img" hidden></div>
-  <button id="claim" class="coin" data-action="claim" hidden><kbd>F</kbd></button>
+  <button id="claim" class="coin" data-action="claim" hidden>
+    <kbd>F</kbd><span id="stones" hidden><i data-icon="stone"></i><i data-icon="stone"></i></span>
+  </button>
+  <button id="sail" class="coin" data-icon="ship" aria-label="Board skyship" hidden><kbd>F</kbd></button>
   <button id="star" class="coin" data-icon="star" aria-label="Spend upgrade points" hidden>
     <kbd>U</kbd><b></b>
   </button>
@@ -125,15 +134,26 @@
     <div>
       <h2></h2>
       <span id="progress"></span>
-      <button id="instructions" aria-label="How to play">?</button>
+      <span id="road-marks" aria-hidden="true"></span>
+      <button id="symbol-mode" data-icon="eye" aria-label="Symbols only" aria-pressed="false">
+        <span>Symbols</span>
+      </button>
+      <button id="instructions" data-icon="book" aria-label="How to play"></button>
       <button id="close-map" aria-label="Close map">✕</button>
     </div>
     <canvas id="chart" width="768" height="480"></canvas>
     <p>Tap to set a waypoint　 Gold · You　 Blue · Allies　 Red · Gate</p>
     <p id="quest"></p>
   </section>
-  <div id="end" hidden>
-    <h2>Keep fallen</h2><p></p><button class="gold" id="restart">Fight again</button><a href="/">Leave party</a>
-  </div>
+  <dialog id="end" aria-labelledby="outcome" aria-describedby="summary">
+    <h2 id="outcome"></h2>
+    <canvas id="route" width="192" height="46" aria-hidden="true"></canvas>
+    <p id="summary"></p>
+    <div>
+      <button id="stay" data-icon="boot" aria-label="Keep exploring"><span>Stay</span></button>
+      <button class="gold" id="restart"><span></span></button>
+      <a href="/" data-icon="door" aria-label="Leave party"><span>Leave party</span></a>
+    </div>
+  </dialog>
   <aside>Turn your phone sideways to defend the keep.</aside>
 </section>

@@ -29,7 +29,14 @@ function recording(t, preference = "on", stereo = true) {
       },
       start(when) {
         const pan = this.target.target?.pan?.value || 0
-        tones.push({ ...tone, when, pan, type: this.type, volume: this.target.gain.peak })
+        tones.push({
+          ...tone,
+          when,
+          pan,
+          type: this.type,
+          volume: this.target.gain.peak,
+          rate: this.playbackRate?.value
+        })
       },
       stop(when) {
         active.set(this, when)
@@ -51,7 +58,7 @@ function recording(t, preference = "on", stereo = true) {
       return { getChannelData: () => samples }
     }
     createBufferSource() {
-      return source({ wind: true })
+      return { ...source({ wind: true }), playbackRate: {} }
     }
     destination = {}
     createGain() {
@@ -388,4 +395,161 @@ test("mono playback skips old cues on reset, hides at once, and gives a chest it
   player.update(valley, 3, [], false, open)
   listeners.beat()
   assert.deepEqual(tones, [])
+})
+
+test("the three personal level notes get a quieter answer from the local hero's class", (t) => {
+  const { player, listeners, tones, advance } = recording(t)
+  listeners.pointerdown()
+  for (const [role, type, reply] of [
+    ["knight", "triangle", [218, 291]],
+    ["ranger", "sine", [650, 549, 583]],
+    ["mage", "sine", [988, 1319, 1175]]
+  ]) {
+    const view = {
+      ...valley,
+      players: [
+        { id: 2, role: "mage" },
+        { id: 3, role }
+      ]
+    }
+    player.update(view, 3, [], true)
+    player.update(view, 3, [{ ...level, hero: 2 }])
+    assert.deepEqual(tones, [])
+    player.update(view, 3, [level])
+    const melody = tones.filter((n) => n.type === "triangle" && [587, 740, 880].includes(n.hz))
+    assert.deepEqual(
+      melody.map((n) => n.hz),
+      [587, 740, 880]
+    )
+    const answer = tones.filter((n) => n.when > melody.at(-1).when)
+    assert.deepEqual(
+      answer.map((n) => n.hz),
+      reply,
+      role
+    )
+    assert.ok(answer.every((n) => n.type === type && n.volume > 0 && n.volume < melody[0].volume))
+    tones.length = 0
+    listeners.beat()
+    assert.deepEqual(tones, [])
+    advance(2)
+  }
+})
+
+test("each land has its own day tune, quiet sounds in the distance and a distinct night score", (t) => {
+  const { player, listeners, tones } = recording(t)
+  listeners.pointerdown()
+  const dayTunes = new Set()
+  const nightTunes = new Set()
+  const calls = new Set()
+  const winds = new Set()
+  for (let land = 1; land <= 5; land++) {
+    for (const phase of ["build", "night"]) {
+      player.update({ ...valley, land, phase, enemies: [{ x: 350, y: 450 }] }, 3, [], true)
+      for (let i = 0; i < 32; i++) listeners.beat()
+      assert.ok(tones.every((n) => n.volume > 0 && n.volume < 0.05 && (n.wind || n.hz > 0)))
+      const cues = tones.filter(({ type, hz }) =>
+        type === "triangle" ? [145, 262, 330, 392, 587, 740, 880].includes(hz) : [294, 392, 440].includes(hz)
+      )
+      assert.deepEqual(cues, [], "the score leaves the road chord, personal phrase and warning bells to events")
+      const tune = tones.filter((n) => !n.wind && !n.pan).map((n) => n.hz)
+      assert.ok(tune.length >= 6)
+      const distant = tones.filter((n) => n.pan)
+      if (phase === "build") {
+        assert.ok(distant.length >= 2 && distant.length <= 8)
+        winds.add(tones.find((n) => n.wind).rate)
+        calls.add(distant.map((n) => [n.hz, n.end]).join())
+        dayTunes.add(tune.join())
+      } else {
+        assert.ok(distant.length && distant.every((n) => n.pan < 0 && n.end < n.hz))
+        nightTunes.add(tune.join())
+      }
+      tones.length = 0
+      for (let i = 0; i < 16; i++) listeners.beat()
+      assert.ok(tones.length > 0 && tones.every((n) => n.pan || n.wind), "the tune rests but the world continues")
+      listeners.beat()
+      assert.ok(
+        tones.some((n) => !n.pan && !n.wind),
+        "the tune resumes"
+      )
+      tones.length = 0
+    }
+  }
+  assert.equal(dayTunes.size, 5)
+  assert.equal(nightTunes.size, 5)
+  assert.equal(calls.size, 5)
+  assert.equal(winds.size, 5)
+})
+
+const won = { ...valley, phase: "won", land: 1, terrainSeed: 15 }
+const arrival = { ...valley, land: 2, terrainSeed: 16 }
+
+test("the last road chord settles into quiet roaming music without another alarm or fanfare", (t) => {
+  const { player, listeners, tones } = recording(t)
+  listeners.pointerdown()
+  player.update({ ...won, phase: "night" }, 3, [], true)
+  player.update(won, 3, [], false, [{ kind: "liberate", x: 760, y: 445 }])
+  assert.deepEqual(
+    tones.splice(0).map((n) => n.hz),
+    [145, 262, 330, 392, 523]
+  )
+  for (let i = 0; i < 3; i++) listeners.beat()
+  assert.deepEqual(tones, [])
+  for (let i = 0; i < 2; i++) {
+    for (let j = 0; j < 32; j++) {
+      player.update(won, 3)
+      listeners.beat()
+    }
+    const music = tones.splice(0)
+    if (i === 0) assert.ok(music.some((n) => n.type === "sine" && n.hz === 659.3 && n.when >= 1.48))
+    assert.ok(music.filter((n) => !n.pan && !n.wind).length >= 5)
+    assert.ok(music.every((n) => n.volume < 0.04 && n.hz !== 112 && n.hz !== 145))
+  }
+})
+
+test("only sailing to the next land sounds the arrival once, without replaying old effects", (t) => {
+  const { player, listeners, tones } = recording(t)
+  listeners.pointerdown()
+  const fresh = { ...arrival, effects: [{ id: 9, kind: "hit" }] }
+  player.update(won, 3, [], true)
+  player.update(fresh, 3, [level], true, [{ kind: "chest" }])
+  player.update(fresh, 3)
+  assert.deepEqual(
+    tones.map((n) => n.hz),
+    [348, 522]
+  )
+  assert.ok(tones[0].when < tones[1].when)
+  tones.length = 0
+  listeners.beat()
+  assert.deepEqual(tones, [])
+  listeners.beat()
+  assert.ok(tones.some((n) => n.type === "sine" && n.hz === 494))
+  tones.length = 0
+  player.update(fresh, 3, [], true)
+  player.update({ ...won, land: 5 }, 3, [], true)
+  player.update({ ...arrival, land: 1 }, 3, [], true)
+  player.update({ ...won, phase: "over", land: 2 }, 3, [], true)
+  player.update(arrival, 3, [], true)
+  assert.deepEqual(tones, [])
+})
+
+test("muting or hiding during travel consumes the arrival without replay", (t) => {
+  const { player, listeners, tones, button } = recording(t)
+  listeners.pointerdown()
+  for (const hidden of [false, true]) {
+    player.update(won, 3, [], true)
+    if (hidden) {
+      document.hidden = true
+      listeners.visibilitychange()
+    } else button.onclick()
+    player.update(arrival, 3, [], true)
+    listeners.beat()
+    assert.deepEqual(tones, [])
+    if (hidden) {
+      document.hidden = false
+      listeners.visibilitychange()
+    } else button.onclick()
+    player.update(arrival, 3)
+    assert.ok(tones.every((n) => n.hz === 440))
+    tones.length = 0
+  }
 })

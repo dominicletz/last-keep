@@ -1,6 +1,6 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { daylight, landSignals, threat, sealPosition } from "./signals.js"
+import { boardingPosition, daylight, landSignals, threat, sealPosition } from "./signals.js"
 
 const gate = { id: 3, x: 1900, y: 915, hp: 100, seals: ["dawn"] }
 const mine = { id: 1, x: 1442, y: 705, kind: "mine", claimed: false }
@@ -19,6 +19,37 @@ const build = {
   liberated: 0
 }
 const at = (dayRemaining) => ({ ...build, dayRemaining })
+
+test("boarding stays beside the ship without hiding the recalled party or an unspent star", () => {
+  const ship = { x: 762, y: 584 }
+  const knight = { id: 1, x: 640, y: 455, points: 2 }
+  const guest = { id: 2, x: 940, y: 584, points: 1 }
+  const camera = { x: 0, y: 0 }
+  assert.deepEqual(boardingPosition(ship, [knight], knight, camera), [894, 522])
+  for (const hero of [knight, guest]) {
+    assert.deepEqual(boardingPosition(ship, [knight, guest], hero, camera), [762, 389])
+  }
+  const south = { ...guest, x: 760, y: 770 }
+  const [, y] = boardingPosition(ship, [south, guest], south, { x: 0, y: 410 })
+  assert.ok(y > 470)
+})
+
+test("a party sees the final celebration and skyship flight once each, including on the last voyage", () => {
+  const ship = { x: 762, y: 584, reach: 190 }
+  const won = { ...build, phase: "won", gates: [{ ...gate, hp: 0 }], liberated: 4, ship }
+  assert.deepEqual(
+    landSignals(build, won).map((s) => s.kind),
+    ["liberate", "victory"]
+  )
+  assert.deepEqual(landSignals(won, won), [])
+  assert.deepEqual(landSignals(null, won), [])
+  const next = { ...build, terrainSeed: 433, land: 2 }
+  assert.deepEqual(landSignals(won, next), [{ kind: "sail", ...ship }])
+  assert.deepEqual(landSignals({ ...won, land: 4 }, { ...next, land: 5 }), [{ kind: "sail", ...ship }])
+  assert.deepEqual(landSignals({ ...won, land: 5 }, { ...next, land: 1 }), [])
+  assert.deepEqual(landSignals(null, next), [])
+  assert.deepEqual(landSignals(next, next), [])
+})
 
 test("the first day holds the sun high and each extended day reaches dusk in the final 18 seconds", () => {
   const morning = daylight({ ...at(0), dayLength: 0 })

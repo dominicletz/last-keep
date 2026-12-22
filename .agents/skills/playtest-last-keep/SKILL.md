@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Playtest Last Keep
 
+Play the same discovery on a phone with symbols and a desktop with labels. Ask the mage and ranger how they recognize earning a point, then compare their equipment after spending it. Watch the workers at a village. Recall two heroes together before victory. Both must be visible at home. After the last gate, find another ruin, follow the beacon, recall both heroes and check that each is visible. Cancel boarding once, then let one player confirm while the other is still deciding. Check that the new land sounds different and both heroes keep their choices.
+
 On a delayed connection to Classic, walk past the keep and return from the opposite side. Check the raise hint at the stopped position before walking in.
 
 In the five lands, scout during a whole second day. Try a muted crossing and listen on the next one. Use the shadows, bells and home beacon to decide when to return. Ask which gate is sealed and what it needs. Compare the timber rack and stone cart before mining, after mining and after settling. Check that the road looks safe after a gate falls.

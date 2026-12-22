@@ -3358,6 +3358,8 @@ async function keepFloorBlocks(browser) {
 }
 
 module.exports = {
+  playBySymbols,
+  sailTogether,
   watchTheSun,
   celebrateRuins,
   quietControls,
@@ -3575,31 +3577,33 @@ async function resumeSiege(browser) {
   }
 }
 
-async function walkSiegeRoad(page, kind, gateDistance = 140, offsetY = 0) {
+async function walkSiegeRoad(page, kind, gateDistance = 140, offsetY = 0, lane = 3) {
+  const east = lane % 2 ? 1 : -1
+  const south = lane >= 2 ? 1 : -1
   const waypoints = {
-    ruin: { x: 1200, y: 1225 },
-    mine: { x: 1440, y: 770 },
-    village: { x: 1700, y: 545 },
-    gate: { x: 1940, y: 1050 }
+    ruin: { x: 640 + east * 560, y: 360 + south * 865 },
+    mine: { x: 640 + east * 800, y: 360 + south * 410 },
+    village: { x: 640 + east * 1060, y: 360 + south * 185 },
+    gate: { x: 640 + east * 1300, y: 360 + south * 690 }
   }
   const held = new Set()
   const deadline = Date.now() + 25000
   let previous
   try {
     while (Date.now() < deadline) {
-      const sample = await page.evaluate(kind => {
+      const sample = await page.evaluate(({ kind, lane }) => {
         const { view, id } = window.__siege
         const { x, y } = view.players.find(p => p.id === id)
-        const target = kind === "gate"
-          ? view.gates.find(g => g.id === 3)
-          : view.landmarks.find(p => p.kind === kind && p.x > 640 && p.y > 360)
+        const target = typeof kind === "object" ? kind : kind === "gate"
+          ? view.gates.find(g => g.id === lane)
+          : view.landmarks.find(p => p.kind === kind && Math.floor(p.id / 4) === lane)
         return { x, y, target, tick: view.tick }
-      }, kind)
+      }, { kind, lane })
       const { x, y, tick, target } = sample
       const goal = target || waypoints[kind]
       const dx = goal.x - x
       const dy = goal.y + offsetY - y
-      const arrived = target && Math.hypot(dx, dy) < (kind === "gate" ? gateDistance : 90)
+      const arrived = target && Math.hypot(dx, dy) < (kind === "gate" ? gateDistance : typeof kind === "object" ? 65 : 90)
       if (arrived && !held.size && stoppedTick(previous, sample)) return target
       const wanted = []
       if (!arrived) {
@@ -3998,5 +4002,242 @@ async function watchTheSun(browser) {
     expect(errors).toEqual([])
   } finally {
     await page.close()
+  }
+}
+
+async function playBySymbols(browser) {
+  const mage = await browser.newPage({ viewport: { width: 667, height: 375 }, hasTouch: true })
+  const ranger = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+  const errors = []
+  watch(mage, "mage", errors)
+  watch(ranger, "ranger", errors)
+  try {
+    await recordSiegeSounds(mage)
+    await recordSiegeSounds(ranger)
+    await mage.addInitScript(() => {
+      window.labels = { field: [], chart: [] }
+      const draw = CanvasRenderingContext2D.prototype.fillText
+      CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+        const labels = window.labels[this.canvas.id]
+        if (labels && labels.length < 50) labels.push(text)
+        return draw.call(this, text, ...args)
+      }
+    })
+    await mage.goto(gameUrl("/"))
+    await mage.tap('[data-role="mage"]')
+    await mage.tap("#start-button")
+    await mage.tap("#map-toggle")
+    const toggle = mage.locator("#symbol-mode")
+    await expect(toggle).toHaveAttribute("aria-pressed", "false")
+    await expect(mage.locator("#atlas h2")).toBeVisible()
+    await expect(mage.locator("#quest")).toHaveText(/^Explore, then sound the horn · \d+% explored$/)
+    await toggle.tap()
+    await expect(toggle).toHaveAttribute("aria-pressed", "true")
+    await expect(toggle).toHaveAttribute("data-icon", "scroll")
+    await expect(mage.locator("#atlas h2")).toBeHidden()
+    await expect(mage.locator("#road-marks canvas")).toHaveCount(4)
+    await mage.reload()
+    await expect(mage.locator("#match")).toHaveClass(/symbols/)
+    await expect(mage.locator("#stock")).toBeHidden()
+    await expect(mage.locator("#horn")).toHaveAccessibleName("Start night")
+    await ranger.goto(mage.url())
+    await ranger.click('[data-role="ranger"]')
+    await ranger.click("#start-button")
+    await expect(mage.locator("#invite")).toHaveAccessibleName("Invite · 2")
+    await expect(ranger.locator("#invite b")).toBeVisible()
+    await mage.tap("#map-toggle")
+    await expect(mage.locator("#quest")).toBeHidden()
+    await mage.tap("#chart", { position: { x: 82, y: 58 } })
+    await expect(mage.locator("#atlas")).toBeHidden()
+    await walkSiegeRoad(mage, "ruin")
+    await mage.tap("#claim")
+    await expect(mage.locator("#star")).toBeVisible()
+    await expect(ranger.locator("#star")).toBeVisible()
+    for (const [page, answer] of [[mage, [988, 1319, 1175]], [ranger, [650, 549, 583]]]) {
+      const tones = await page.evaluate(() => window.chimes.map(n => n.hz).filter(hz => [650, 549, 583, 988, 1319, 1175].includes(hz)))
+      expect(tones).toEqual(answer)
+      await page.screenshot({path: shot(page === mage ? "siege-mage-stars.png" : "siege-ranger-stars.png")})
+    }
+    await mage.tap("#star")
+    const armor = mage.locator('[data-upgrade="vigor"]')
+    await expect(armor).toHaveAccessibleName(/40 health/)
+    await armor.hover()
+    await expect(mage.locator("#details")).toBeHidden()
+    await armor.tap()
+    await ranger.keyboard.press("u")
+    await ranger.keyboard.press("2")
+    for (const page of [mage, ranger]) {
+      await page.waitForFunction(() => {
+        const {players} = window.__siege.view
+        return players.some(p => p.vigor === 1 && p.role === "mage") && players.some(p => p.haste === 1 && p.role === "ranger")
+      })
+    }
+    await mage.tap("#map-toggle")
+    await mage.screenshot({ path: shot("siege-symbol-map.png") })
+    expect(await mage.evaluate(() => window.labels)).toEqual({field: [], chart: []})
+    await toggle.tap()
+    await expect(mage.locator("#atlas h2")).toBeVisible()
+    await expect.poll(() => mage.evaluate(() => window.labels.chart)).toContain("Ruins")
+    await mage.tap("#close-map")
+    await expect.poll(() => mage.evaluate(() => window.labels.field)).toContain("Mage")
+    await Promise.all([mage.tap("#recall"), ranger.keyboard.press("b")])
+    await ranger.waitForFunction(() => window.__siege.view.players.every(p => p.recall > 0))
+    const [a, b] = await ranger.evaluate(() => window.__siege.view.players)
+    for (const hero of [a, b]) expect(Math.hypot(hero.x - 640, hero.y - 360)).toBeLessThan(160)
+    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(55)
+    await ranger.screenshot({path: shot("siege-recall-party.png")})
+    expect(errors).toEqual([])
+  } finally {
+    await Promise.all([mage.close(), ranger.close()])
+  }
+}
+
+async function defendAt(page, nextWave) {
+  await page.click("#horn")
+  await page.waitForFunction(() => window.__siege.view.phase === "night")
+  await page.keyboard.down("Space")
+  try {
+    const deadline = Date.now() + 30000
+    while (Date.now() < deadline) {
+      const { phase, tick } = await page.evaluate(() => window.__siege.view)
+      if (phase !== "night") break
+      await page.keyboard.press("q")
+      await page.keyboard.press("r")
+      await page.waitForFunction(t => window.__siege.view.tick >= t + 5, tick, {timeout: 5000})
+    }
+  } finally {
+    await page.keyboard.up("Space")
+  }
+  expect(await page.evaluate(() => window.__siege.view.wave)).toBe(nextWave)
+}
+
+async function closeGate(page, lane) {
+  await walkSiegeRoad(page, "gate", 118, 0, lane)
+  await page.waitForFunction(lane => {
+    const {view,id} = window.__siege
+    return view.players.find(p => p.id === id).gateTarget === lane
+  }, lane, { timeout: 6000 })
+  await page.keyboard.down("Space")
+  try {
+    await page.waitForFunction(lane => window.__siege.view.gates.find(g => g.id === lane)?.hp === 0, lane, {timeout: 12000})
+  } finally {
+    await page.keyboard.up("Space")
+  }
+}
+
+async function sailTogether(browser) {
+  const knight = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+  const guest = await browser.newPage({ viewport: { width: 667, height: 375 }, hasTouch: true })
+  const errors = []
+  watch(knight, "traveller", errors)
+  watch(guest, "shipmate", errors)
+  try {
+    await recordSiegeSounds(knight)
+    await knight.goto(gameUrl("/"))
+    await knight.click("#start-button")
+    await expect(knight.locator("#horn")).toBeVisible()
+    await walkSiegeRoad(knight, "mine")
+    await knight.keyboard.press("f")
+    await expect(knight.locator("#stone")).toHaveText("2")
+    await walkSiegeRoad(knight, "village")
+    await knight.click("#claim")
+    await knight.waitForFunction(() => window.__siege.view.outpostIncome === 2)
+    await knight.screenshot({ path: shot("siege-workers.png") })
+    await knight.keyboard.press("b")
+    await expect(knight.locator("#recall")).toBeHidden()
+    await defendAt(knight, 2)
+    expect(await knight.evaluate(() => window.notes.map(n => n.hz).filter(hz => [218, 291].includes(hz)))).toEqual([218, 291])
+    await knight.keyboard.press("u")
+    await knight.keyboard.press("1")
+    await knight.waitForFunction(() => window.__siege.view.players[0].might === 1)
+    for (const lane of [3, 2, 0]) await closeGate(knight, lane)
+    await knight.keyboard.press("b")
+    await expect(knight.locator("#recall")).toBeHidden()
+    await knight.keyboard.press("2")
+    await knight.mouse.click(896, 262)
+    await knight.waitForFunction(() => window.__siege.view.sites[1].kind === "tower")
+    await walkSiegeRoad(knight, {x: 1015, y: 215})
+    await defendAt(knight, 3)
+    await guest.goto(knight.url())
+    await guest.tap('[data-role="mage"]')
+    await guest.tap("#start-button")
+    await expect(knight.locator("#invite")).toHaveAccessibleName("Invite · 2")
+    await guest.tap("#map-toggle")
+    await guest.tap("#symbol-mode")
+    await guest.tap("#close-map")
+    await closeGate(knight, 1)
+    for (const page of [knight, guest]) {
+      await page.waitForFunction(() => window.__siege.view.phase === "won" && localStorage.getItem("campaignLand") === "2")
+      await expect(page.locator("#combat")).toBeHidden()
+      await expect(page.locator("#end")).toBeHidden()
+      await expect(page.locator("#sail")).toBeHidden()
+      await expect(page.locator("#recall")).toBeVisible()
+    }
+    await expect(knight.locator("#beacon")).toHaveAccessibleName(/Skyship/)
+    await expect(knight.locator("#beacon")).toHaveClass(/remote/)
+    await expect.poll(() => knight.evaluate(() => window.chimes.some(n => n.hz === 659.3))).toBe(true)
+    await knight.screenshot({ path: shot("siege-peace.png") })
+    await walkSiegeRoad(knight, "ruin", 140, 0, 1)
+    await knight.click("#claim")
+    await expect(guest.locator("#star")).toBeVisible()
+    await guest.tap("#star")
+    await guest.tap('[data-upgrade="vigor"]')
+    await guest.waitForFunction(() => window.__siege.view.players.some(p => p.vigor === 1))
+    await guest.tap("#map-toggle")
+    await expect(guest.locator("#road-marks")).toHaveAttribute("data-liberated", "4")
+    await expect(guest.locator("#quest")).toHaveText(/^Land liberated · Skyship at the keep · \d+% explored$/)
+    await guest.screenshot({ path: shot("siege-safe-map.png") })
+    await guest.tap("#close-map")
+    await guest.tap("#recall")
+    await expect(guest.locator("#sail")).toBeVisible()
+    await guest.screenshot({ path: shot("siege-ship-phone.png") })
+    await guest.tap("#sail")
+    await expect(guest.locator("#restart")).toHaveAccessibleName("Sail to Frostlands")
+    await expect(guest.locator("#summary")).toBeHidden()
+    await guest.screenshot({ path: shot("siege-crossing-phone.png") })
+    await guest.tap("#stay")
+    await expect(guest.locator("#end")).toBeHidden()
+    await knight.keyboard.press("b")
+    await expect(knight.locator("#sail")).toBeVisible()
+    const party = await knight.evaluate(() => window.__siege.view.players)
+    expect(party.every(p => p.canSail)).toBe(true)
+    expect(Math.hypot(party[1].x - party[0].x, party[1].y - party[0].y)).toBeGreaterThan(55)
+    await knight.keyboard.press("f")
+    await expect(knight.locator("#end")).toBeVisible()
+    await knight.keyboard.press("Escape")
+    await expect(knight.locator("#end")).toBeHidden()
+    expect(await knight.evaluate(() => window.__siege.view.phase)).toBe("won")
+    await knight.screenshot({ path: shot("siege-ship.png") })
+    const ship = await knight.evaluate(() => window.__siege.view.ship)
+    await knight.mouse.click(ship.x, ship.y - 90)
+    await expect(knight.locator("#outcome")).toHaveText("Greenlands liberated")
+    await knight.screenshot({ path: shot("siege-crossing.png") })
+    await guest.tap("#sail")
+    await knight.evaluate(() => { window.chimes.length = 0 })
+    await knight.click("#restart")
+    for (const page of [knight, guest]) {
+      await page.waitForFunction(() => window.__siege.view.land === 2)
+      await expect(page.locator("#end")).toBeHidden()
+      await expect(page.locator("#horn")).toBeVisible()
+      await expect(page.locator("#sail")).toBeHidden()
+      const view = await page.evaluate(() => window.__siege.view)
+      expect(view).toMatchObject({ wave: 1, ship: null, liberated: 0, gates: [], phase: "build" })
+      expect(view.players.find(p => p.role === "mage")).toMatchObject({ vigor: 1, hp: 140 })
+      expect(view.players.find(p => p.role === "knight")).toMatchObject({ might: 1, points: 2 })
+    }
+    expect(await knight.evaluate(() => window.notes.map(n => n.hz).filter(hz => [348, 522].includes(hz)))).toEqual([348, 522])
+    await expect.poll(() => knight.evaluate(() => window.chimes.some(n => n.hz === 494))).toBe(true)
+    await knight.screenshot({ path: shot("siege-flight.png") })
+    await knight.waitForFunction(t => window.__siege.view.tick > t + 54, await knight.evaluate(() => window.__siege.view.tick))
+    await knight.screenshot({ path: shot("siege-frostlands.png") })
+    await guest.goto(gameUrl("/"))
+    await expect(guest.locator("#continue")).toHaveText("Continue · Frostlands")
+    await guest.tap("#continue")
+    await expect(guest.locator("#map-toggle")).toHaveAccessibleName(/Frostlands/)
+    await expect(guest.locator("#match")).toHaveClass(/symbols/)
+    expect(await guest.evaluate(() => window.__siege.view.players.length)).toBe(1)
+    expect(errors).toEqual([])
+  } finally {
+    await Promise.all([knight.close(), guest.close()])
   }
 }

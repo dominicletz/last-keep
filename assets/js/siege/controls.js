@@ -10,8 +10,8 @@ export function controls(command, shortcut) {
     ArrowRight: [1, 0],
     ArrowLeft: [-1, 0]
   }
-  const actions = { Space: "strike", KeyQ: "skill", KeyE: "dash", KeyR: "ultimate", KeyB: "recall", KeyF: "claim" }
-  const shortcuts = ["Digit1", "Digit2", "Digit3", "KeyU", "KeyM", "Escape"]
+  const actions = { Space: "strike", KeyQ: "skill", KeyE: "dash", KeyR: "ultimate", KeyB: "recall" }
+  const shortcuts = ["Digit1", "Digit2", "Digit3", "KeyU", "KeyM", "KeyF", "Escape"]
   let direction = { x: 0, y: 0 }
   const resendMovement = () => command("move", direction)
   function move(x, y) {
