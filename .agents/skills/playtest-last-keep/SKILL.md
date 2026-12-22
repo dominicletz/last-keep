@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Playtest Last Keep
 
+In the five lands, scout during a whole second day. Try a muted crossing and listen on the next one. Use the shadows, bells and home beacon to decide when to return. Ask which gate is sealed and what it needs. Compare the timber rack and stone cart before mining, after mining and after settling. Check that the road looks safe after a gate falls.
+
 At dawn on the main game, ask each hero to identify the new point without reading the guide. Have one player postpone the upgrade. On a muted phone, hold a build and a landmark to inspect them, then release and check that neither was purchased.
 
 At `/`, split the party between scouting and defense. Have one player mine and another reclaim a village. Check whether each can find a gate, understand its seal and return in time to defend. Clear all four roads and verify Continue in a new room.

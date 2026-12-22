@@ -58,6 +58,7 @@ defmodule LastKeep.Siege do
       sequence: 0,
       seed: seed,
       cache: nil,
+      retaliation: nil,
       plan: raid(1, seed, index),
       elapsed: 0
     }
@@ -127,18 +128,23 @@ defmodule LastKeep.Siege do
     lanes =
       for {gate, i} <- Enum.with_index(@entries), do: Map.put(gate, :count, Map.get(counts, i, 0))
 
+    day_remaining = state.time / @hz
+
     state
-    |> Map.take([:tick, :phase, :wave, :hp, :maxHp, :wood, :kills, :cache])
+    |> Map.take([:tick, :phase, :wave, :hp, :maxHp, :wood, :kills, :cache, :retaliation])
     |> Map.merge(Land.view(state))
     |> Map.merge(%{
-      time: ceil(state.time / @hz),
+      time: ceil(day_remaining),
+      dayRemaining: day_remaining,
+      dayLength: if(state.phase == "build", do: div(state.elapsed + state.time, @hz), else: 0),
       gateReach: @gate_reach,
       costs: @costs,
       players: players,
       lanes: lanes,
       sites: Enum.map(state.sites, &Map.delete(&1, :ready)),
       effects: Enum.map(state.effects, &Map.delete(&1, :until)),
-      enemies: Enum.map(state.enemies, &Map.take(&1, [:id, :kind, :x, :y, :hp, :maxHp, :tx, :ty]))
+      enemies:
+        Enum.map(state.enemies, &Map.take(&1, [:id, :kind, :lane, :x, :y, :hp, :maxHp, :tx, :ty]))
     })
   end
 
@@ -232,13 +238,13 @@ defmodule LastKeep.Siege do
 
   defp act(state, _, _), do: state
 
-  defp gate_target(state, p) when state.wave == 1 or p.hp == 0 or state.phase in ["over", "won"],
+  defp gate_target(state, p) when p.hp == 0 or state.phase in ["over", "won"],
     do: nil
 
   defp gate_target(state, p) do
     case nearest(Enum.filter(state.gates, &(&1.hp > 0)), p, @gate_reach) do
       nil -> nil
-      gate -> if Land.sealed?(state), do: :sealed, else: gate
+      gate -> if Land.seals(state, gate) == [], do: gate, else: :sealed
     end
   end
 
@@ -253,7 +259,7 @@ defmodule LastKeep.Siege do
       |> effect(kind, p, gate, amount)
 
     if struck.hp == 0 do
-      state |> effect("burst", gate, gate, 0) |> Land.break_gate()
+      state |> effect("burst", gate, gate, 0) |> Land.break_gate(@hz)
     else
       state |> effect("hex", gate, p, 10) |> damage(state.players[p.id], 10)
     end
@@ -456,7 +462,9 @@ defmodule LastKeep.Siege do
 
   defp advance(%{phase: "build", time: 0} = state), do: state
   defp advance(%{phase: "build", time: 1} = state), do: start(state)
-  defp advance(%{phase: "build"} = state), do: %{state | time: state.time - 1}
+
+  defp advance(%{phase: "build"} = state),
+    do: %{state | time: state.time - 1, elapsed: state.elapsed + 1}
 
   defp advance(state) do
     state = spawn_due(%{state | elapsed: state.elapsed + 1})
@@ -480,9 +488,11 @@ defmodule LastKeep.Siege do
       state
       | wave: wave,
         phase: "build",
-        time: 12 * @hz,
+        time: state.day_seconds * @hz,
+        elapsed: 0,
         wood: state.wood + 4 + Land.income(state),
         cache: cache(wave, state.seed),
+        retaliation: nil,
         plan: Land.redirect(raid(wave, state.seed, state.land), state.gates),
         players: players
     }

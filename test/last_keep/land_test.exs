@@ -34,9 +34,11 @@ defmodule LastKeep.Siege.LandTest do
 
   defp assault(state, gate) do
     Enum.reduce_while(1..150, travel(state, gate), fn _, s ->
-      if Enum.at(s.gates, gate.id).hp == 0,
-        do: {:halt, s},
-        else: {:cont, s |> act("strike") |> Siege.tick()}
+      struck = act(s, "strike")
+
+      if Enum.at(struck.gates, gate.id).hp == 0,
+        do: {:halt, struck},
+        else: {:cont, Siege.tick(struck)}
     end)
   end
 
@@ -67,6 +69,9 @@ defmodule LastKeep.Siege.LandTest do
     assert act(collected, "claim") == collected
     outpost = collected |> travel(village) |> act("claim")
     assert outpost.stone == 0
+    assert outpost.wood == collected.wood
+    assert Siege.view(collected).outpostIncome == 0
+    assert Siege.view(outpost).outpostIncome == 2
     assert Enum.any?(Siege.view(outpost).gates, &(&1.id == 3))
     assert Enum.any?(Siege.view(outpost).landmarks, &(&1.id == 13 and &1.claimed))
     restored = outpost |> travel(ruin) |> act("claim")
@@ -90,6 +95,7 @@ defmodule LastKeep.Siege.LandTest do
     s = start()
     se = Enum.at(s.gates, 3)
     hidden = travel(s, se)
+    assert %{gates: [%{id: 3, seals: ["dawn"]}], lastSeal: "outpost"} = Siege.view(hidden)
     assert act(hidden, "strike") == hidden
 
     dawn =
@@ -102,31 +108,52 @@ defmodule LastKeep.Siege.LandTest do
     assert act(dawn, "next") == dawn
     assert act(dawn, "strike") == dawn
     siege = travel(dawn, se)
+    assert %{gates: [%{id: 3, seals: []}], players: [%{gateTarget: 3}]} = Siege.view(siege)
     hit = act(siege, "strike")
     assert hit.players["a"].hp == 170
     assert act(hit, "strike") == hit
     assert hd(Siege.view(hit).gates).hp < se.hp
     broken = assault(hit, se)
     assert broken.time > siege.time
+    assert broken.time == siege.time - (broken.tick - siege.tick) + 12 * 20
+    assert Siege.view(broken).dayLength == 72
+    assert Siege.view(broken).dayRemaining == broken.time / 20
     assert Siege.view(broken).liberated == 1
+    assert Siege.view(broken).retaliation == 0
+    assert [%{id: 3, hp: 0, seals: []}] = Siege.view(broken).gates
     assert length(broken.plan) == length(dawn.plan) + 1
     refute Enum.any?(broken.plan, &(&1.lane == se.id))
     assert Enum.at(Siege.view(broken).lanes, se.id).count == 0
     assert Enum.at(broken.gates, se.id).hp == 0
     locked = Enum.reduce([2, 0], broken, fn n, s -> assault(s, Enum.at(s.gates, n)) end)
+    assert Siege.view(locked).dayLength == 96
+    assert Siege.view(locked).retaliation == 1
     assert Siege.view(locked).lastSeal == "outpost"
     final = Enum.at(locked.gates, 1)
     near = travel(locked, final)
+    assert Enum.map(Siege.view(near).gates, & &1.seals) == [[], ["outpost", "night"], [], []]
+    assert [%{gateTarget: nil}] = Siege.view(near).players
     assert act(near, "strike") == near
+    late = near |> act("recall") |> defend() |> travel(final)
+    assert Siege.view(late).wave == 3
+    assert Enum.at(Siege.view(late).gates, 1).seals == ["outpost"]
+    assert act(late, "strike") == late
     unlocked = locked |> act("recall") |> settlement()
     assert Siege.view(unlocked).lastSeal == "night"
     waiting = travel(unlocked, final)
+    assert Enum.at(Siege.view(waiting).gates, 1).seals == ["night"]
     assert act(waiting, "strike") == waiting
     cleared = unlocked |> act("recall") |> defend()
+    assert Siege.view(cleared).retaliation == nil
+    assert Siege.view(cleared).dayLength == 60
     assert Siege.view(cleared).lastSeal == nil
+    assert Enum.at(Siege.view(cleared).gates, 1).seals == []
     won = assault(cleared, final)
     assert won.phase == "won"
+    assert %{time: 0, dayLength: 0, dayRemaining: +0.0} = Siege.view(won)
     assert Siege.view(won).liberated == 4
+    assert Siege.view(won).retaliation == nil
+    assert Enum.all?(Siege.view(won).gates, &(&1.seals == []))
     assert won.enemies == [] and won.plan == []
     assert act(won, "start") == won
     fresh = act(won, "next")
@@ -137,6 +164,35 @@ defmodule LastKeep.Siege.LandTest do
     assert Siege.view(fresh).gates == []
     assert fresh.wave == 1 and fresh.phase == "build"
     assert act(fresh, "next") == fresh
+  end
+
+  test "the extra wolf appears on the promised lane at the horn or one second after a night siege" do
+    dawn = start() |> night()
+    gate = hd(dawn.gates)
+    ready = travel(dawn, gate)
+    wolves = fn state -> for e <- Siege.view(state).enemies, e.kind == "wolf", do: e.lane end
+    assert wolves.(act(ready, "start")) == [3]
+    day = assault(ready, gate)
+    assert Siege.view(day).retaliation == 1
+    opening = act(day, "start")
+    assert Siege.view(opening).retaliation == 1
+    assert Enum.sort(wolves.(opening)) == [1, 3]
+
+    broken = ready |> act("start") |> assault(gate)
+
+    assert %{
+             phase: "night",
+             liberated: 1,
+             retaliation: 1,
+             time: 0,
+             dayLength: 0,
+             dayRemaining: +0.0
+           } =
+             Siege.view(broken)
+
+    before = Enum.reduce(1..19, broken, fn _, s -> Siege.tick(s) end)
+    assert wolves.(before) == [3]
+    assert Enum.sort(wolves.(Siege.tick(before))) == [1, 3]
   end
 
   test "expedition rules escalate and defeat retries the reached land" do

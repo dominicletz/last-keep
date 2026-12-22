@@ -1,13 +1,20 @@
 defmodule LastKeep.Siege.Land do
   @moduledoc false
 
-  @names ["Greenlands", "Frostlands", "Ashlands", "Drowned Kingdom", "Dark Citadel"]
+  @lands [
+    {"Greenlands", 60},
+    {"Frostlands", 55},
+    {"Ashlands", 50},
+    {"Drowned Kingdom", 45},
+    {"Dark Citadel", 45}
+  ]
   @roads [{-1, -1}, {1, -1}, {-1, 1}, {1, 1}]
   @places [{"mine", 800, 410}, {"village", 1060, 185}, {"ruin", 560, 865}, {"shrine", 1630, 400}]
   @yard MapSet.new(for row <- 6..13, col <- 11..20, do: row * 32 + col)
   @vision for row <- -3..3, col <- -3..3, row * row + col * col <= 12, do: {row, col}
 
   def new(seed, index) do
+    {name, day_seconds} = Enum.fetch!(@lands, index - 1)
     hp = 120 + 20 * (index - 1)
 
     gates =
@@ -37,7 +44,8 @@ defmodule LastKeep.Siege.Land do
 
     %{
       land: index,
-      landName: Enum.fetch!(@names, index - 1),
+      landName: name,
+      day_seconds: day_seconds,
       gates: gates,
       landmarks: places,
       stone: 0,
@@ -77,12 +85,14 @@ defmodule LastKeep.Siege.Land do
     %{
       land: state.land,
       landName: state.landName,
-      lastSeal: last_seal(state),
+      lastSeal: List.first(last_seals(state)),
       terrainSeed: state.seed,
-      gates: Enum.filter(state.gates, visible),
+      gates:
+        for(gate <- state.gates, visible.(gate), do: Map.put(gate, :seals, seals(state, gate))),
       landmarks: Enum.filter(state.landmarks, visible),
       liberated: Enum.count(state.gates, &(&1.hp == 0)),
       explored: MapSet.to_list(state.explored),
+      outpostIncome: income(state),
       stone: state.stone
     }
   end
@@ -123,16 +133,17 @@ defmodule LastKeep.Siege.Land do
     %{state | players: players, hp: min(state.maxHp, state.hp + 80)}
   end
 
-  def last_seal(state) do
-    cond do
-      income(state) == 0 -> "outpost"
-      state.wave < 3 -> "night"
-      true -> nil
-    end
+  def seals(_, %{hp: 0}), do: []
+  def seals(%{wave: 1}, _), do: ["dawn"]
+
+  def seals(state, _) do
+    if Enum.count(state.gates, &(&1.hp > 0)) == 1, do: last_seals(state), else: []
   end
 
-  def sealed?(state) do
-    Enum.count(state.gates, &(&1.hp > 0)) == 1 and last_seal(state) != nil
+  defp last_seals(state) do
+    for {seal, missing} <- [{"outpost", income(state) == 0}, {"night", state.wave < 3}],
+        missing,
+        do: seal
   end
 
   def income(state), do: Enum.count(state.landmarks, &(&1.kind == "village" and &1.claimed)) * 2
@@ -151,17 +162,21 @@ defmodule LastKeep.Siege.Land do
     end
   end
 
-  def break_gate(state) do
+  def break_gate(state, hz) do
     case Enum.find(state.gates, &(&1.hp > 0)) do
       nil ->
-        %{state | phase: "won", time: 0, plan: [], enemies: [], cache: nil}
+        %{state | phase: "won", time: 0, plan: [], enemies: [], cache: nil, retaliation: nil}
 
       gate ->
-        at = if state.phase == "build", do: 0, else: state.elapsed + 20
-        retaliation = %{lane: gate.id, kind: "wolf", flank: false, at: at}
-        plan = [retaliation | redirect(state.plan, state.gates)] |> Enum.sort_by(& &1.at)
-        time = if state.phase == "build", do: state.time + 240, else: 0
-        %{state | plan: plan, time: time}
+        {at, time} =
+          case state.phase do
+            "build" -> {0, state.time + 12 * hz}
+            "night" -> {state.elapsed + hz, 0}
+          end
+
+        wolf = %{lane: gate.id, kind: "wolf", flank: false, at: at}
+        plan = [wolf | redirect(state.plan, state.gates)] |> Enum.sort_by(& &1.at)
+        %{state | plan: plan, time: time, retaliation: wolf.lane}
     end
   end
 end

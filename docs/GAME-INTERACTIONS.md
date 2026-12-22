@@ -4,6 +4,10 @@
 
 [Land](../lib/last_keep/siege/land.ex) places four gates and sixteen landmarks around the keep. Each hero reveals terrain for everyone. The first day lasts until the party sounds the horn. Home returns a hero to the keep and takes four seconds to recharge.
 
+After dawn the party has 60 seconds in Greenlands, 55 in Frostlands, 50 in Ashlands and 45 in both Drowned Kingdom and Dark Citadel. The horn ends the day immediately. Bells sound at 12, 6 and 2 seconds. Closing a gate before night adds twelve seconds to both the remaining time and the length of the day. The sun and the shadows follow that shared clock.
+
+The log rack and cart at the keep show the party’s stores. The crest gives exact counts. When an enemy closes to 225 units or a Hexer targets the keep, the crest flashes. A hero far from the keep gets a bearing home. The alarm for lost keep health has a distinct double beat.
+
 | Discovery | Party effect |
 | --- | --- |
 | Mine | Collect two stone once. |
@@ -11,6 +15,8 @@
 | Ruin | Give each current hero an upgrade point. |
 | Shrine | Restore everyone to full health and repair up to 80 keep health. |
 | Gate | After night one, Strike within 165 units. Each nonlethal hit costs ten health. Breaking a gate redirects future attacks and adds a wolf to a surviving road. By day it also buys twelve seconds. |
+
+Each visible gate carries the seals that block a strike. A single moon means the first dawn. On the last gate, the house and paired moons mark the remaining outpost and second-night requirements. Each condition drops its own seal. The gate cracks as it loses health, then the road sprouts flowers. The surviving road that gets the extra wolf flashes red.
 
 The fourth gate needs an outpost and two successful defenses. Breaking it clears the land. Traveling keeps hero upgrades and starts a fresh settlement. The browser saves a signed unlock for starting a new room on the next land. Defeat retries the current land.
 

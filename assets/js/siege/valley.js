@@ -109,22 +109,23 @@ const regions = [
   }
 ]
 
+export function roadOffset(x) {
+  const dx = Math.abs(x - 320)
+  return (
+    dx * 0.383 +
+    Math.max(0, dx - 256) * 0.24 -
+    Math.sin((dx * Math.PI) / 128) * 6 -
+    Math.sin(x * 0.08) * 1.3 -
+    Math.sin(x * 0.036) * 2
+  )
+}
+
 function landscape(p, ctx, land, seed) {
   const { roll, rect, oval, light } = p
   const region = regions[land - 1]
   const dust = ["#7a5939", "#956b40", "#b2834b", "#c9985c", "#d7aa6e", "#e8bd7c"]
   const phase = seed % 100
-  const road = Array.from({ length: 2048 }, (_, i) => {
-    const x = i - 704
-    const dx = Math.abs(x - 320)
-    return (
-      dx * 0.383 +
-      Math.max(0, dx - 256) * 0.24 -
-      Math.sin((dx * Math.PI) / 128) * 6 -
-      Math.sin(x * 0.08) * 1.3 -
-      Math.sin(x * 0.036) * 2
-    )
-  })
+  const road = Array.from({ length: 2048 }, (_, i) => roadOffset(i - 704))
   const stream = Array.from(
     { length: 1280 },
     (_, i) => 472 + Math.sin(i * 0.029 + phase) * 21 + Math.cos(i * 0.013) * 29

@@ -675,3 +675,9 @@ The co-op and touch suites prepare the screenshot directory per test. With a sui
 [quietControls and celebrateRuins](../e2e/scenarios.js) check the 667×375 layout at spawn and both world edges, a muted mage, radial cooldowns, build prices, long-press inspection, a three-note reward and a deferred upgrade after reload. The two-player party builds from a road and a keyboard shortcut, spends separate points, and checks when a ranger can hit a gate. [SiegeTest](../test/last_keep/siege_test.exs) covers gate eligibility and the cooldown shown during a strike.
 
 The icon tests draw every symbol into a pixel grid. The sound tests check mute and the personal cue even during a crowded fight. Run both with `npm test --prefix assets`.
+
+## 2026-12-22 P1 daylight and road recovery
+
+[watchTheSun](../e2e/scenarios.js) plays until the second night without shortening the second day. It listens for three distinct bell partials on Web Audio, checks the sun’s travel, and verifies that the remote alarm points home until recall. [SiegeTest](../test/last_keep/siege_test.exs) checks the last daylight tick in each land. [Sound tests](../assets/js/siege/sound.test.js) cover the silence after a gate collapses, stereo direction, mono fallback and muting.
+
+[liberateRoad](../e2e/scenarios.js) captures the sealed gate, damage and flowers after the collapse. It verifies the time bonus and retaliation lane on both clients. Timber should arrive at dawn and move under the second player’s star. After defeat, `restartSiege` reloads two browsers in turn and checks that both heroes keep their seats and audio preferences. [LandTest](../test/last_keep/land_test.exs) removes the two final seals in either order. The [settlement tests](../assets/js/siege/settlement.test.js) check that timber and stone fill their own stores and that all four landmarks change after a claim.

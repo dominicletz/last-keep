@@ -40,6 +40,9 @@
     Follow the roads beyond the keep. Open the map with M to see what your party has discovered. Press B to return home.
   </p>
   <p>
+    Take your time on the first day. After each dawn, watch the sun cross the sky. Three bells warn you to return. Sound the horn to start early.
+  </p>
+  <p>
     Use F near a mine to gather stone. Spend two stone to reclaim a village. Ruins grant upgrades and shrines heal your party.
   </p>
   <p>
@@ -65,7 +68,7 @@
       </div>
     </div>
     <div id="timepiece">
-      <span id="clock" data-icon="sun" role="img"><b></b></span>
+      <span id="clock" tabindex="0" role="img"><canvas aria-hidden="true" width="80" height="36"></canvas><b></b></span>
       <button id="horn" class="coin" data-icon="horn" aria-label="Start night"></button>
     </div>
     <nav>
@@ -98,6 +101,7 @@
     ><kbd>2</kbd></button>
     <button class="coin" data-upgrade="vigor" data-icon="vigor" aria-label="Vigor · +40 health"><kbd>3</kbd></button>
   </div>
+  <div id="news" role="status"></div>
   <div id="notice" role="status"></div>
   <div id="details" hidden></div>
   <div id="stick"><i></i></div>
