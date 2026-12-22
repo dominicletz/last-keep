@@ -243,6 +243,40 @@ test("a walk that cannot arrive returns the last pose when the deadline passes",
   assert.ok(result.last.x > 0)
 })
 
+test("a walk that circles an 18-unit target switches to taps before a sample lands inside", async () => {
+  for (const delay of [0, 60, 140, 205, 260]) {
+    const x = link(delay, 120)
+    const y = link(delay, 0)
+    const goal = { x: -122, y: -252 }
+    const gap = (p) => Math.hypot(goal.x - p.x, goal.y - p.y)
+    const advance = (ms) => [x, y].forEach((axis) => axis.advance(ms))
+    const result = await walkLoop({
+      done: (pose) => gap(pose) <= 18,
+      brake: (pose) => gap(pose) <= 72,
+      expired: () => x.now >= 20_000,
+      step: async () => {
+        const pose = { x: x.view.x, y: y.view.x }
+        const dir = axes(keysFor(pose, goal))
+        x.hold(dir.x)
+        y.hold(dir.y)
+        return pose
+      },
+      pause: async () => advance(130),
+      tap: async () => advance(100),
+      settle: async () => {
+        x.hold(0)
+        y.hold(0)
+        x.ack()
+        y.ack()
+        advance(100)
+        return { x: x.view.x, y: y.view.x }
+      }
+    })
+    assert.equal(result.ok, true)
+    assert.ok(gap({ x: x.x, y: y.x }) <= 18)
+  }
+})
+
 test("the west caption walk leaves a blocked north leg and stays west past the houses", () => {
   const blocked = { x: 90, y: -120 }
   const start = westStep(null, blocked, 0)

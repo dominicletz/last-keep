@@ -154,6 +154,7 @@ The interaction graph is [`docs/GAME-INTERACTIONS.md`](../docs/GAME-INTERACTIONS
 | LK-148 | P0 | combat | high | The ranger saw a gate inside weapon range but could not damage it. [SiegeTest](../test/last_keep/siege_test.exs) and [liberateRoad](../e2e/scenarios.js) check the shared gate range and visible target. | done |
 | LK-149 | P1 | exploration | high | Twelve seconds made a round trip difficult. [SiegeTest](../test/last_keep/siege_test.exs) verifies all five day lengths. [watchTheSun](../e2e/scenarios.js) checks dusk, three warning bells and a remote alarm. [Settlement tests](../assets/js/siege/settlement.test.js) check the stores and landmarks. | done |
 | LK-150 | P1 | gates | high | A written notice carried the gate rules and the reward. [LandTest](../test/last_keep/land_test.exs) checks both seal orders and the extra wolf. [liberateRoad](../e2e/scenarios.js) and [signal tests](../assets/js/siege/signals.test.js) check chains, a shared road, the bonus day and the release chord. | done |
+| LK-151 | P1 | verification | high | With delayed snapshots a scripted walker circled a small target. The [two-axis walk test](../e2e/steer.test.js) covers five round trips. [raiseNeedsTheKeep and twoPlayerNight](../e2e/scenarios.js) still require the original stopped positions. | done |
 
 ## Fidelity
 

@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Verify Last Keep
 
+Run the two-axis delayed walk in `e2e/steer.test.js`. In Classic, `raiseNeedsTheKeep` still needs the stopped pose within 18 units of (−122, −252) in 20 seconds. Early braking must never count as arrival.
+
 Run `watchTheSun` through a full timed day. Check the wood rack and loaded cart, the moving sun, three bell tones, the offscreen keep alarm and recall. Compare `siege-sealed.png`, `siege-cracked.png` and `siege-restored.png` from `liberateRoad`. The moons must clear heroes and the clock on the southern approach. Compare both delivery screenshots for logs crossing behind the star. Both players get twelve more seconds and see the same retaliation road.
 
 Run `quietControls` and `celebrateRuins`. Inspect the phone screenshots at the north and southeast edges. The star must clear the horn. Holding a choice must leave resources untouched. Check that the ranger sees a target only inside gate reach.

@@ -1502,13 +1502,14 @@ async function returnNearTheKeep(page) {
     timeout: 15_000,
     label: "back to the keep",
     done: (state) => Math.hypot(state.x, state.y) < 140,
-    step: async (current) => {
-      await holdCodes(current, ["KeyS"])
-      return current.evaluate(() => {
+    step: (current) =>
+      current.evaluate(() => {
         const me = window.__lastKeep.self
-        return me ? { x: me.x, y: me.y } : null
+        if (!me) return null
+        const keys = window.__lastKeepTest.toward(-me.x, -me.y)
+        for (const key of ["KeyW", "KeyA", "KeyS", "KeyD"]) window.__lastKeepTest.hold(key, keys.includes(key))
+        return { x: me.x, y: me.y }
       })
-    }
   })
 }
 
@@ -1724,12 +1725,13 @@ async function assertPhoneClear(page) {
 // taps that last two observed ticks (walkLoop in steer.js). The wait stays
 // inside `timeout`. A timeout throws the last position, unless `soft` is set
 // for a leg that has another plan.
-async function walkUntil(page, { timeout, label, poll = 100, step, done, soft = false }) {
+async function walkUntil(page, { timeout, label, poll = 100, step, done, brake, soft = false }) {
   const deadline = Date.now() + timeout
   let result = { ok: false, last: null }
   try {
     result = await walkLoop({
       done,
+      brake,
       expired: () => Date.now() >= deadline,
       step: () => step(page),
       pause: () => page.waitForTimeout(poll),
@@ -1752,10 +1754,10 @@ async function walkUntil(page, { timeout, label, poll = 100, step, done, soft = 
 }
 
 async function stoppedSample(page, last, deadline) {
-  await releaseCodes(page)
-  // Two equal snapshots before the key-up reached the room can be a hero
-  // that has not started a short tap yet. Read the stop after the reply.
-  await page.evaluate(() => window.__lastKeepTest.ack())
+  await page.evaluate(() => {
+    for (const code of ["KeyW", "KeyA", "KeyS", "KeyD"]) window.__lastKeepTest.hold(code, false)
+    return window.__lastKeepTest.ack()
+  })
   let previous = null
   while (Date.now() < deadline) {
     const fresh = await page.evaluate(() => {
@@ -1785,7 +1787,9 @@ async function stoppedSample(page, last, deadline) {
       await page.waitForFunction(() => window.__lastKeep && typeof window.__lastKeep.tick === "number")
     } else {
       await page
-        .waitForFunction((tick) => window.__lastKeep.tick !== tick, mark, { timeout: Math.max(1, deadline - Date.now()) })
+        .waitForFunction((tick) => window.__lastKeep.tick !== tick, mark, {
+          timeout: Math.max(1, deadline - Date.now()), polling: 25
+        })
         .catch(() => {})
     }
   }
@@ -2714,11 +2718,13 @@ async function raiseOnTheBar(browser, errors) {
   expect(spot.town).toBe(0)
   // Round 10 left Ada at (-122, -252). The click on the disabled raise
   // has to write the hint from that pose, not only from the spawn.
+  const gap = (p) => Math.hypot(p.x + 122, p.y + 252)
   const pose = await walkUntil(page, {
     timeout: 20_000,
     label: "raise pose",
     poll: 80,
-    done: (state) => Math.hypot(state.x + 122, state.y + 252) <= 18,
+    brake: (state) => gap(state) <= 72,
+    done: (state) => gap(state) <= 18,
     step: (current) =>
       current.evaluate(() => {
         const me = window.__lastKeep.self
