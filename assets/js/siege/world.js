@@ -1,6 +1,7 @@
 import { daylight } from "./signals.js"
 import { stockpiles } from "./settlement.js"
 import { paintPeace } from "./peace.js"
+import { partyLabels } from "./party.js"
 import { shadeValley, shadow } from "./sky.js"
 import { paintSignals } from "./land-effects.js"
 import { icon } from "./icons.js"
@@ -357,38 +358,13 @@ function actor(ctx, entity, scene, mine, t, night) {
   }
 }
 
-function nameplates(ctx, players, myId, t, view, symbols, peace) {
-  const taken = []
-  const living = players.filter(
-    (p) => p.hp > 0 && p.x >= view.x && p.x <= view.x + 1280 && p.y > view.y && p.y < view.y + 740
-  )
-  const priority = living.sort((a, b) => Number(b.id === myId) - Number(a.id === myId))
-  for (const hero of priority) {
+function nameplates(ctx, players, myId, view, symbols) {
+  ctx.font = "bold 16px 'Trebuchet MS', sans-serif"
+  const tags = partyLabels(players, myId, view, symbols, figureHeight, (name) => ctx.measureText(name).width)
+  for (const { hero, x, nameY, barY } of tags) {
     const mine = hero.id === myId
-    const named = !symbols && (!mine || players.length > 1)
-    if (!named && hero.hp === hero.maxHp) continue
-    const x = Math.round(hero.x)
-    const top = Math.round(hero.y + 10 - figureHeight(hero.role))
-    ctx.font = "bold 16px 'Trebuchet MS', sans-serif"
-    const width = named ? Math.min(145, Math.max(64, ctx.measureText(hero.name).width)) : 64
-    const free = (y) =>
-      y >= view.y + 89 &&
-      y <= view.y + 606 &&
-      !taken.some((rect) => Math.abs(y - rect.y) < 37 && Math.abs(x - rect.x) < (width + rect.width) / 2 + 6)
-    let y = top - 22
-    let row = 0
-    while (!free(y) && row <= living.length) {
-      row++
-      y = row % 2 ? hero.y + 36 + Math.floor(row / 2) * 38 : top - 22 - row * 19
-    }
-    taken.push({ x, y, width })
-    const color = mine ? "#ffdc73" : "#b9ebff"
-    if (!peace) hpBar(ctx, x, y + 13, hero, 60, mine ? "#61ed84" : "#6fd5fc")
-    if (named) label(ctx, hero.name, x, y, color, 16)
-    if (mine && named && y === top - 22) {
-      for (let j = 0; j < 5; j++)
-        box(ctx, color, x - 10 + j * 2, top - 42 + j * 2 + Math.sin(t * 0.005) * 2, 20 - j * 4, 2)
-    }
+    if (barY !== null) hpBar(ctx, x, barY, hero, 60, mine ? "#61ed84" : "#6fd5fc")
+    if (nameY !== null) label(ctx, hero.name, x, nameY, mine ? "#ffdc73" : "#b9ebff", 16)
   }
 }
 
@@ -506,7 +482,7 @@ export function draw(ctx, state, myId, timeMs, hoverSiteId, chosen, signals, sym
   }
   const hero = state.players.find((p) => p.id === myId)
   if (hero) actor(ctx, hero, scene, true, t, night)
-  nameplates(ctx, state.players, myId, t, view, symbols, state.ship)
+  nameplates(ctx, state.players, myId, view, symbols)
   paintSignals(ctx, signals, t, state, tools, view)
   scene.actors = scene.next
   for (const [id, { fx, start }] of scene.effects) {

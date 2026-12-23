@@ -4005,6 +4005,15 @@ async function watchTheSun(browser) {
   }
 }
 
+async function partyNames(page) {
+  return page.evaluate(async () => {
+    await new Promise(requestAnimationFrame)
+    window.labels.field.length = 0
+    await new Promise(requestAnimationFrame)
+    return window.labels.field
+  })
+}
+
 async function playBySymbols(browser) {
   const mage = await browser.newPage({ viewport: { width: 667, height: 375 }, hasTouch: true })
   const ranger = await browser.newPage({ viewport: { width: 1280, height: 720 } })
@@ -4041,6 +4050,7 @@ async function playBySymbols(browser) {
     await expect(mage.locator("#stock")).toBeHidden()
     await expect(mage.locator("#horn")).toHaveAccessibleName("Start night")
     await ranger.goto(mage.url())
+    await ranger.fill("#name", "WinterArcher")
     await ranger.click('[data-role="ranger"]')
     await ranger.click("#start-button")
     await expect(mage.locator("#invite")).toHaveAccessibleName("Invite · 2")
@@ -4086,6 +4096,16 @@ async function playBySymbols(browser) {
     for (const hero of [a, b]) expect(Math.hypot(hero.x - 640, hero.y - 360)).toBeLessThan(160)
     expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(55)
     await ranger.screenshot({path: shot("siege-recall-party.png")})
+    await expect.poll(() => partyNames(mage)).toContain("WinterArcher")
+    await walkSiegeRoad(ranger, {x: 572, y: 536})
+    const near = await ranger.evaluate(() => window.__siege.view.players.find(p => p.role === "ranger").y)
+    await mage.waitForFunction(y => window.__siege.view.players.some(p => p.role === "ranger" && p.y === y), near)
+    const names = await partyNames(mage)
+    expect(names).toContain("Mage")
+    expect(names).not.toContain("WinterArcher")
+    await mage.screenshot({path: shot("siege-close-party.png")})
+    await walkSiegeRoad(ranger, {x: 572, y: 670})
+    await expect.poll(() => partyNames(mage)).toContain("WinterArcher")
     expect(errors).toEqual([])
   } finally {
     await Promise.all([mage.close(), ranger.close()])

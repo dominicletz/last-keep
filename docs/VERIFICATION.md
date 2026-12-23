@@ -695,3 +695,7 @@ In [the second P1 production check](https://github.com/dominicletz/last-keep/act
 [sailTogether](../e2e/scenarios.js) defends twice, breaks all four gates, finds a ruin after victory and recalls both heroes. It checks canceling by touch and Escape, then confirms travel on the desktop with the phone's invitation still open. Both browsers must see the new land with the right upgrades and a new settlement. Continue opens a separate party on the same land.
 
 [LandTest](../test/last_keep/land_test.exs) verifies peace, boarding distance, spacing for fifteen heroes at the keep and the ship and the full campaign reset. [Peace tests](../assets/js/siege/peace.test.js) check workers at home and at claimed villages, retreat at dusk, celebrations and the skyship in flight. [Signal tests](../assets/js/siege/signals.test.js) check space for the boarding button and that a reconnect never repeats the victory or voyage.
+
+## 2026-12-23 P2 crowded parties
+
+In a fifteen-seat room, names could drift under a different hero. [Party tests](../assets/js/siege/party.test.js) reserve space for each hero and check that damage remains visible when labels are hidden. [playBySymbols](../e2e/scenarios.js) checks the ranger's name on the mage's screen before, during and after a close pass.

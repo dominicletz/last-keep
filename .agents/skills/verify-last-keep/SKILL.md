@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Verify Last Keep
 
+Compare `siege-recall-party.png` and `siege-close-party.png` from `playBySymbols`. Healthy heroes have no bars. The ranger's long name must disappear before it covers the mage and return on separation.
+
 Run `playBySymbols` and `sailTogether`. Compare `siege-mage-stars.png`, `siege-ranger-stars.png`, `siege-workers.png`, `siege-symbol-map.png` and `siege-recall-party.png`. On the phone, check the four flowers in `siege-safe-map.png` and the actions in `siege-crossing-phone.png`. Inspect `siege-peace.png`, both ship screenshots and `siege-crossing.png`. Both recalled heroes must be distinguishable and the boarding button must clear their stars. Compare `siege-flight.png` with `siege-frostlands.png`. Both players arrive with their upgrades and the guest can start a fresh party via Continue.
 
 Run the two-axis delayed walk in `e2e/steer.test.js`. In Classic, `raiseNeedsTheKeep` still needs the stopped pose within 18 units of (−122, −252) in 20 seconds. Early braking must never count as arrival.
