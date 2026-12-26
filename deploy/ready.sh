@@ -4,7 +4,8 @@
 # row, with a gap, means the listener stayed up. The smoke is unchanged.
 set -eu
 
-url="${1:-https://agentyard.letz.tw/health}"
+domain="${DOMAIN:-last-keep.letz.tw}"
+url="${1:-https://${domain}/health}"
 need="${READY_STREAK:-3}"
 streak=0
 

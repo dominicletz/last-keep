@@ -59,7 +59,7 @@ npx playwright test
 Against a deployed site:
 
 ```sh
-BASE_URL=https://agentyard.letz.tw npx playwright test
+BASE_URL=https://last-keep.letz.tw npx playwright test
 ```
 
 `e2e/coop.spec.js` loads the scenarios exported from `e2e/scenarios.js`. `keepFloorBlocks` walks one hero into the keep for 80 ticks and requires the server position to stay outside the shared footprint. The footprint file is `priv/footprints.json`, written by `node script/footprints.mjs`. `hd2dFlag` checks the plain URL is HD-2D at fov 15 on a 1280×800 buffer, a join whose body has no `hd2d` even when the query contains `hd2d=1`, the perf line, the contact shadow, and three still buffers from `grade`. It does not assert the retired palette look floors. `warrior reference plates stay committed` locks the concept at 640×400 and the turnaround and walk cycle at 1280×720 under `assets/reference/warrior`. Those plates are references. The shipped walk sheet is `script/warrior_sheet.py`: fill `round(32 / 0.84)` is 38, the outline adds 2, and the cell is 64. `the committed walk sheet is the rasterizer rebuild` runs that script with `--check`. `no direction equals another or its mirror, and the walk stays on the palette` reads the committed PNG for distinct views, the cape on the back, the shield on the hero's left, alternating contacts, a foot row within 1 px, the palette, and a matching normal alpha. `e2e/mobile.spec.js` runs `mobileTouch` and `phoneClear` on a landscape phone with touch:

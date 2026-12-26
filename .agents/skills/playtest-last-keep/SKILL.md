@@ -34,7 +34,7 @@ node e2e/playtest/cli.js stop playtests/live
 
 `shot` writes `playtests/live/shots/NN-Name.png` and a sibling `.json` snapshot. The snapshot is for the game-logic specialist and for the aggregate. Gameplay, graphics, music, and character design choose the next action from the picture. Clicks are pixels on the 1280 by 800 screenshot. Keys are `KeyW`, `KeyA`, `KeyS`, `KeyD`. `build` is `1` through `6`. `skill` is `q`, `e`, or `r`. `start` presses the host's start button.
 
-Unset `BASE_URL` for a local server. Set it to `https://agentyard.letz.tw` to play the deployed game. The local Chrome path is `CHROME_PATH`.
+Unset `BASE_URL` for a local server. Set it to `https://last-keep.letz.tw` to play the deployed game. The local Chrome path is `CHROME_PATH`.
 
 Phones play with the touch joystick and the portrait buttons, in landscape. A feed tap uses the `f` bit, and lifting the thumb clears it so the next heal can rise. The build row names the building and its cost, and portrait is a full-screen rotate card. Far from the keep, the roster and the relic lines stay above the build bar. On a phone the food sack, the health line, the roster, the relic lines, the wave line, and the goblin call keep their own seats and stay off the buttons at 844×390, 667×375, and 932×430, including a goblin call on the side opposite the pack. The call is the walk sample that paints it. A north walk that stops gaining ground steps outward instead of sitting on KeyW, and the west mark stays x=-700. This harness stays the 1280 by 800 mouse and keyboard room. Do not drive a specialist with the stick.
 

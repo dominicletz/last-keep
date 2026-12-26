@@ -2,13 +2,37 @@
 
 set -eu
 
-if [ -f /opt/agentyard/docker-compose.prod.yml ]; then
-  docker compose -f /opt/agentyard/docker-compose.prod.yml --project-directory /opt/agentyard down
-fi
+DEPLOY_PATH="${DEPLOY_PATH:-/opt/last-keep}"
+DOMAIN="${DOMAIN:-last-keep.letz.tw}"
+REDIRECT_FROM_DOMAIN="${REDIRECT_FROM_DOMAIN:-agentyard.letz.tw}"
+PROXY_DIR="${PROXY_DIR:-/opt/letz-proxy}"
 
-if [ -f /opt/agentyard/docker-compose.yml ]; then
-  docker compose -f /opt/agentyard/docker-compose.yml --project-directory /opt/agentyard down
-fi
+set_env_var() {
+  local file="$1"
+  local key="$2"
+  local value="$3"
+  local tmp
+  umask 077
+  tmp=$(mktemp "${file}.XXXXXX")
+  awk -v k="$key" -v v="$value" '
+    BEGIN { found = 0 }
+    index($0, k "=") == 1 {
+      if (!found) {
+        print k "=" v
+        found = 1
+      }
+      next
+    }
+    { print }
+    END {
+      if (!found) print k "=" v
+    }
+  ' "$file" > "$tmp"
+  chmod 600 "$tmp"
+  mv "$tmp" "$file"
+}
+
+PROXY_DIR="$PROXY_DIR" bash "$DEPLOY_PATH/ensure-proxy.sh" "$DEPLOY_PATH/proxy-compose.yml"
 
 cd "$DEPLOY_PATH"
 
@@ -17,29 +41,29 @@ if [ ! -f .env ]; then
   umask 077
   cat > .env <<ENV
 SECRET_KEY_BASE=${secret}
-PHX_HOST=agentyard.letz.tw
+PHX_HOST=${DOMAIN}
 PORT=4000
 PHX_SERVER=true
-DOMAIN=agentyard.letz.tw
+DOMAIN=${DOMAIN}
 ENV
   chmod 600 .env
+else
+  set_env_var .env PHX_HOST "$DOMAIN"
+  set_env_var .env DOMAIN "$DOMAIN"
 fi
 
 if ! grep -q '^PERF_KEEP_TOKEN=' .env; then
   token=$(openssl rand -hex 32)
-  umask 077
-  printf 'PERF_KEEP_TOKEN=%s\n' "$token" >> .env
-  chmod 600 .env
+  set_env_var .env PERF_KEEP_TOKEN "$token"
 fi
 
 printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io --username "$GHCR_USERNAME" --password-stdin
 export LAST_KEEP_IMAGE_TAG="$IMAGE_TAG"
-docker compose -f docker-compose.prod.yml pull
-# The app is replaced first. Caddy is recreated only after that container is
-# healthy. One `up` leaves the previous proxy Running, and `--wait` then calls
-# it healthy because it had no check. The smoke was hitting a proxy that lost
-# its upstream while the browser installed.
-docker compose -f docker-compose.prod.yml up -d --wait --remove-orphans --no-deps app
-docker compose -f docker-compose.prod.yml up -d --wait --force-recreate --no-deps caddy
+export DOMAIN
+export REDIRECT_FROM_DOMAIN
+docker compose -f docker-compose.prod.yml pull app
+# caddy-docker-proxy watches container labels and reloads routes in-process once
+# the new app passes its healthcheck, keeping other games' WebSockets open.
+docker compose -f docker-compose.prod.yml up -d --wait --remove-orphans app
 docker logout ghcr.io || true
 docker image prune -f
