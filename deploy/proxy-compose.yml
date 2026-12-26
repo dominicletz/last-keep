@@ -1,0 +1,25 @@
+services:
+  caddy:
+    image: lucaslorentz/caddy-docker-proxy:2.13-alpine
+    container_name: letz-proxy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      CADDY_INGRESS_NETWORKS: letz-proxy
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      - letz-proxy
+
+volumes:
+  caddy-data:
+  caddy-config:
+
+networks:
+  letz-proxy:
+    external: true

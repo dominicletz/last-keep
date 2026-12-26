@@ -42,6 +42,6 @@ CI runs `mix format --check-formatted`, `mix compile --warnings-as-errors`, an a
 
 ## Production
 
-The production image is `ghcr.io/dominicletz/last-keep`. A push to `main` builds it and deploys it to https://agentyard.letz.tw. The deploy stops the old AgentYard stack in `/opt/agentyard` without deleting its files or volumes, then starts this stack from `/opt/last-keep`.
+The production image is `ghcr.io/dominicletz/last-keep`. A push to `main` builds it and deploys it to https://last-keep.letz.tw behind the shared `letz-proxy` edge (`caddy-docker-proxy` in `/opt/letz-proxy`), with `https://agentyard.letz.tw` permanently redirected to `https://last-keep.letz.tw`.
 
-`SECRET_KEY_BASE` is not in the image. The first deploy writes `/opt/last-keep/.env` on the server and later deploys leave that file alone.
+`SECRET_KEY_BASE` is not in the image. The first deploy writes `/opt/last-keep/.env` on the server and later deploys preserve its secrets while keeping `PHX_HOST` and `DOMAIN` synced. See [docs/DEPLOY.md](docs/DEPLOY.md) for onboarding additional Phoenix/Elixir games on `*.letz.tw`.

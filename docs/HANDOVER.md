@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-11-22
 **Baseline `main` commit:** `f8ddbcc` (Visual, Camera, FPS, Lighting & HUD Polish — PR #178)
-**Live production:** https://agentyard.letz.tw (health check: `GET /health`)
+**Live production:** https://last-keep.letz.tw (redirects from https://agentyard.letz.tw; health check: `GET /health`)
 **Design north star:** Kingdom Two Crowns translated into an authoritative 3D/HD-2D cooperative multiplayer world (2–15 players).
 
 All four milestones of [`docs/concepts/ROADMAP.md`](concepts/ROADMAP.md) plus the follow-up visual/camera/FPS/lighting/HUD polish (`#178`) have landed on `main`, and zero `"planned"` edges remain in [`docs/interactions.json`](interactions.json). This guide gives an incoming engineer or agent everything needed to build, verify, extend, and safely ship changes.
@@ -151,4 +151,4 @@ Breaking any of these will immediately trip CI or production smoke checks:
 5. **Co-op Polish & End-of-Run Summary:**
    - Add offscreen directional edge indicators for `[G]` teammate pings, optional party ready-check / countdown cue when the host sounds the early-night horn, and a richer fallen-keep summary (per-hero kills, portals claimed, keep rank & fortifications).
 6. **Live Playtest Ratchet:**
-   - Run the specialist playtest roster (`.agents/skills/playtest-last-keep/SKILL.md`) against https://agentyard.letz.tw after the next visual/gameplay round to continue ratcheting `playtests/BACKLOG.md` and `docs/VERIFICATION.md`.
+   - Run the specialist playtest roster (`.agents/skills/playtest-last-keep/SKILL.md`) against https://last-keep.letz.tw after the next visual/gameplay round to continue ratcheting `playtests/BACKLOG.md` and `docs/VERIFICATION.md`.

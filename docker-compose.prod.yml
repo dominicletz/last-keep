@@ -6,7 +6,7 @@ services:
       - .env
     environment:
       MIX_ENV: prod
-      PHX_HOST: ${PHX_HOST:-agentyard.letz.tw}
+      PHX_HOST: ${DOMAIN:-last-keep.letz.tw}
       PORT: ${PORT:-4000}
       PHX_SERVER: "true"
       SECRET_KEY_BASE: ${SECRET_KEY_BASE:?SECRET_KEY_BASE must be set in .env}
@@ -15,6 +15,14 @@ services:
       - last-keep-data:/data
     expose:
       - "4000"
+    networks:
+      - default
+      - letz-proxy
+    labels:
+      caddy_0: ${DOMAIN:-last-keep.letz.tw}
+      caddy_0.reverse_proxy: "{{upstreams 4000}}"
+      caddy_1: ${REDIRECT_FROM_DOMAIN:-agentyard.letz.tw}
+      caddy_1.redir: "https://${DOMAIN:-last-keep.letz.tw}{uri} permanent"
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:$${PORT:-4000}/health >/dev/null || exit 1"]
       interval: 15s
@@ -22,29 +30,9 @@ services:
       retries: 8
       start_period: 25s
 
-  caddy:
-    image: caddy:2-alpine
-    restart: unless-stopped
-    depends_on:
-      app:
-        condition: service_healthy
-    environment:
-      DOMAIN: ${DOMAIN:-agentyard.letz.tw}
-    ports:
-      - "80:80"
-      - "443:443"
-    healthcheck:
-      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8081/health | grep -q ok"]
-      interval: 2s
-      timeout: 3s
-      retries: 20
-      start_period: 3s
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy-data:/data
-      - caddy-config:/config
-
 volumes:
   last-keep-data:
-  caddy-data:
-  caddy-config:
+
+networks:
+  letz-proxy:
+    external: true
