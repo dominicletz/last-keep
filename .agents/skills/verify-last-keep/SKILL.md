@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Verify Last Keep
 
+In `sailTogether`, check that the camera has drawn the keep after recall before clicking the tower site. The recall button can hide on the server update while the screen still shows the gate.
+
 For a deployment change, run `node --test assets/js/image.test.js`. Check both `/r/TEST` and `/play/TESTER?name=A%20B&hero=ranger` on the legacy domain for the exact path and query in the permanent redirect. To test shared routing, use an isolated proxy and change a second route while walking. Count game sockets as well as ticks. A reconnect can hide a dropped connection.
 
 Compare `siege-recall-party.png` and `siege-close-party.png` from `playBySymbols`. Healthy heroes have no bars. The ranger's long name must disappear before it covers the mage and return on separation.

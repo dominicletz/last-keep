@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Playtest Last Keep
 
+Recall from a gate and build on the first frame showing the keep. Check the tower stands on the road you selected.
+
 When testing a domain move, have the guest open an old invite. Compare the room code and roster on both screens. Check Continue in the browser that earned the unlock on the new hostname.
 
 Gather the party at the door with names on. Check that each name sits directly above the right hero. Walk apart and confirm names return. Wounded heroes should still show their health with symbols on.

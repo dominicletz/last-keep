@@ -705,3 +705,7 @@ In a fifteen-seat room, names could drift under a different hero. [Party tests](
 [Deployment tests](../assets/js/image.test.js) run two deployments with overlapping pulls against a Docker stand-in. Both pulls must see their own token. Only one deploy may create the network and proxy. A later game must leave the operator's proxy configuration alone. A failed pull must remove the temporary credentials before any proxy work.
 
 For the socket check, run the proxy from the production image on loopback with two routes. Join a game, switch the other upstream and remove that route. Without a stream delay the first change closed the Phoenix socket with code 1001. With the delay, Chrome moved a hero 530 units on one connection. A second client received 60 more ticks on its original socket. [Deploy production](../.github/workflows/deploy.yml) also checks the permanent redirects for Classic and campaign invites, including an encoded space in the query.
+
+## 2026-12-27 Building immediately after recall
+
+[sailTogether](../e2e/scenarios.js) waits for both the hidden recall button and a painted home camera before placing the tower. With a delayed frame, the server had already returned the knight to (640, 455) but the camera was still 397 units east. The same click placed the tower once the camera returned to (0, 0).

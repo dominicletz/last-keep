@@ -4173,6 +4173,7 @@ async function sailTogether(browser) {
     for (const lane of [3, 2, 0]) await closeGate(knight, lane)
     await knight.keyboard.press("b")
     await expect(knight.locator("#recall")).toBeHidden()
+    await knight.waitForFunction(() => window.__siege.camera.x === 0 && window.__siege.camera.y === 0)
     await knight.keyboard.press("2")
     await knight.mouse.click(896, 262)
     await knight.waitForFunction(() => window.__siege.view.sites[1].kind === "tower")
