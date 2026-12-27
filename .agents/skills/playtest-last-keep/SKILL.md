@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Playtest Last Keep
 
+When testing a domain move, have the guest open an old invite. Compare the room code and roster on both screens. Check Continue in the browser that earned the unlock on the new hostname.
+
 Gather the party at the door with names on. Check that each name sits directly above the right hero. Walk apart and confirm names return. Wounded heroes should still show their health with symbols on.
 
 Play the same discovery on a phone with symbols and a desktop with labels. Ask the mage and ranger how they recognize earning a point, then compare their equipment after spending it. Watch the workers at a village. Recall two heroes together before victory. Both must be visible at home. After the last gate, find another ruin, follow the beacon, recall both heroes and check that each is visible. Cancel boarding once, then let one player confirm while the other is still deciding. Check that the new land sounds different and both heroes keep their choices.

@@ -32,8 +32,6 @@ set_env_var() {
   mv "$tmp" "$file"
 }
 
-PROXY_DIR="$PROXY_DIR" bash "$DEPLOY_PATH/ensure-proxy.sh" "$DEPLOY_PATH/proxy-compose.yml"
-
 cd "$DEPLOY_PATH"
 
 if [ ! -f .env ]; then
@@ -57,13 +55,19 @@ if ! grep -q '^PERF_KEEP_TOKEN=' .env; then
   set_env_var .env PERF_KEEP_TOKEN "$token"
 fi
 
-printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io --username "$GHCR_USERNAME" --password-stdin
 export LAST_KEEP_IMAGE_TAG="$IMAGE_TAG"
 export DOMAIN
 export REDIRECT_FROM_DOMAIN
-docker compose -f docker-compose.prod.yml pull app
-# caddy-docker-proxy watches container labels and reloads routes in-process once
-# the new app passes its healthcheck, keeping other games' WebSockets open.
+(
+  auth_dir=$(mktemp -d)
+  trap 'rm -rf -- "$auth_dir"' EXIT
+  export DOCKER_CONFIG="$auth_dir"
+  if [ -z "${GITHUB_TOKEN:-}" ]; then
+    IFS= read -r GITHUB_TOKEN
+  fi
+  printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io --username "$GHCR_USERNAME" --password-stdin
+  docker compose -f docker-compose.prod.yml pull app
+)
+
+PROXY_DIR="$PROXY_DIR" bash "$DEPLOY_PATH/ensure-proxy.sh" "$DEPLOY_PATH/proxy-compose.yml"
 docker compose -f docker-compose.prod.yml up -d --wait --remove-orphans app
-docker logout ghcr.io || true
-docker image prune -f

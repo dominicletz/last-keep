@@ -75,11 +75,11 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -eu
-          ssh -i "$HOME/.ssh/deploy_key" \
+          printf '%s\n' "$GITHUB_TOKEN" | ssh -i "$HOME/.ssh/deploy_key" \
             -o IdentitiesOnly=yes \
             -p "$DEPLOY_PORT" \
             "$DEPLOY_USER@$DEPLOY_HOST" \
-            "cd '$DEPLOY_PATH' && IMAGE_TAG='$IMAGE_TAG' GHCR_USERNAME='$GHCR_USERNAME' GITHUB_TOKEN='$GITHUB_TOKEN' DEPLOY_PATH='$DEPLOY_PATH' DOMAIN='$DEPLOY_DOMAIN' REDIRECT_FROM_DOMAIN='$REDIRECT_FROM_DOMAIN' bash remote.sh"
+            "cd '$DEPLOY_PATH' && IMAGE_TAG='$IMAGE_TAG' GHCR_USERNAME='$GHCR_USERNAME' DEPLOY_PATH='$DEPLOY_PATH' DOMAIN='$DEPLOY_DOMAIN' REDIRECT_FROM_DOMAIN='$REDIRECT_FROM_DOMAIN' bash remote.sh"
 
       - name: Wait until the live game answers
         env:
@@ -89,19 +89,21 @@ jobs:
       - name: Verify legacy domain redirects permanently
         run: |
           set -eu
-          expected="https://${DEPLOY_DOMAIN}/r/TEST"
-          for i in $(seq 1 20); do
-            headers=$(curl -sS -I --max-time 5 "https://${REDIRECT_FROM_DOMAIN}/r/TEST" || true)
-            status=$(printf '%s\n' "$headers" | awk 'NR==1 { print $2 }')
-            location=$(printf '%s\n' "$headers" | awk 'BEGIN { IGNORECASE=1 } /^location:/ { sub(/^[^:]*:[[:space:]]*/, ""); sub(/\r$/, ""); print; exit }')
-            if [ "$status" = "301" ] && [ "$location" = "$expected" ]; then
-              echo "redirect confirmed after ${i}"
-              exit 0
+          for invite in '/r/TEST' '/play/TESTER?name=A%20B&hero=ranger'; do
+            expected="https://${DEPLOY_DOMAIN}${invite}"
+            for i in $(seq 1 20); do
+              result=$(curl -sSI --max-time 5 -o /dev/null -w '%{http_code} %{redirect_url}' "https://${REDIRECT_FROM_DOMAIN}${invite}" || true)
+              if [ "$result" = "301 $expected" ]; then
+                echo "redirect confirmed after ${i}"
+                break
+              fi
+              sleep 2
+            done
+            if [ "$result" != "301 $expected" ]; then
+              echo "expected 301 $expected, got ${result:-no response}" >&2
+              exit 1
             fi
-            sleep 2
           done
-          echo "expected 301 from ${REDIRECT_FROM_DOMAIN} to ${expected}, got status=${status:-none} location=${location:-none}" >&2
-          exit 1
 
       - name: Install the browser smoke harness
         uses: actions/setup-node@v4

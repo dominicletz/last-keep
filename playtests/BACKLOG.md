@@ -159,6 +159,7 @@ The interaction graph is [`docs/GAME-INTERACTIONS.md`](../docs/GAME-INTERACTIONS
 | LK-153 | P2 | exploration | high | Victory interrupted exploration. [LandTest](../test/last_keep/land_test.exs), [peace](../assets/js/siege/peace.test.js), [signals](../assets/js/siege/signals.test.js) and [sailTogether](../e2e/scenarios.js) cover villagers, free movement, separate berths, boarding and shared travel. | done |
 | LK-154 | P2 | controls | high | The map, counters and journey required reading. [playBySymbols and sailTogether](../e2e/scenarios.js) play by symbols on a phone, check accessible controls, switch back to labels and take a party into Frostlands. | done |
 | LK-155 | P2 | co-op | medium | In a full party, overlapping names and health bars hid other heroes. [Party tests](../assets/js/siege/party.test.js) check injured heroes in a crowd. [playBySymbols](../e2e/scenarios.js) moves an ally close and away on a phone to check when the name disappears and returns. | done |
+| LK-156 | deployment review | co-op | high | A change to another game's route closed the game socket. [Deployment tests](../assets/js/image.test.js) require the stream grace period, isolated registry credentials and one shared proxy. The [live workflow](../.github/workflows/deploy.yml) checks Classic and campaign invites. | done |
 
 ## Fidelity
 

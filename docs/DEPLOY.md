@@ -1,20 +1,30 @@
 # Multi-game deployment (`*.letz.tw`)
 
-One server hosts multiple Phoenix/Elixir games from separate repositories behind a single shared Caddy edge proxy. Each game owns its own directory (`/opt/<game>`), `.env`, Docker volumes, and GitHub Actions workflow. Deploying one game never restarts the proxy or drops WebSockets for any other game.
+One server hosts multiple Phoenix/Elixir games behind a shared Caddy proxy. Give every game its own hostname, Compose project, directory (`/opt/<game>`), `.env`, volumes and GitHub Actions workflow. By default Compose takes the project name from the directory name. Use distinct names even when the directories have different parents.
 
 ## Architecture
 
-- **Shared edge proxy (`/opt/letz-proxy`):** runs `lucaslorentz/caddy-docker-proxy:2.13-alpine` (`container_name: letz-proxy`) on ports `80`, `443/tcp`, and `443/udp`, watching container labels over `/var/run/docker.sock:ro`.
-- **Shared Docker network (`letz-proxy`):** external bridge network joined by `letz-proxy` and every game's `app` container. Game databases and internal sidecars stay on each stack's private `default` network.
-- **Per-game stacks (`/opt/<game>`):** each repo deploys only its own `app` (and optional `db`) containers with `caddy` labels. `caddy-docker-proxy` discovers routes automatically, provisions Let's Encrypt TLS certs via HTTP-01, and reloads in-process with zero downtime for sibling games.
-- **Concurrency safety:** `deploy/ensure-proxy.sh` acquires `flock` on `/opt/letz-proxy/.deploy.lock` before creating the network, updating `/opt/letz-proxy/docker-compose.yml`, or running `up -d`. It never passes `--force-recreate`.
+- **Shared edge proxy.** `lucaslorentz/caddy-docker-proxy:2.13-alpine` owns ports `80`, `443/tcp` and `443/udp`. The `letz-proxy` container watches labels over `/var/run/docker.sock:ro` and provisions TLS certificates.
+- **Shared network.** Each game's app joins the external `letz-proxy` bridge. Apps can all listen on port 4000 inside their own containers. Keep databases on the game's private `default` network.
+- **Registry access.** The workflow sends the token over SSH on standard input. Each pull uses a [private Docker configuration](https://docs.docker.com/reference/cli/docker/#change-the-docker-directory) that the script removes on success or failure. Image retention belongs to the host operator.
+- **Startup.** Once the app image is available, `deploy/ensure-proxy.sh` takes the lock at `/opt/letz-proxy/.deploy.lock`. It starts a stopped proxy or installs a missing one. A running proxy and the host's Compose file stay in place. [Compose can replace a running container](https://docs.docker.com/reference/cli/docker/compose/up/) when an image or configuration changes, so reserve proxy upgrades for a maintenance window.
 
-For `last-keep`:
+### WebSocket continuity
+
+Every game needs `reverse_proxy.stream_close_delay` on its own route. [Caddy normally closes WebSockets on a route reload](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#streaming), including connections for unaffected games. Last Keep allows two hours for existing sessions to finish after a reload. Caddy can close remaining sockets when that window expires. A game update still replaces its own app container and ends its in-memory rooms.
+
+### Last Keep
 
 - Primary URL: `https://last-keep.letz.tw`
 - Legacy redirect: `https://agentyard.letz.tw/*` → `301` → `https://last-keep.letz.tw/*`
 - Stack directory: `/opt/last-keep`
 - Volume: `last-keep-data` mounted at `/data`
+
+Old invite paths and queries survive the redirect. Browser preferences and Continue tickets are stored per origin. Players who unlocked a land on the old hostname will need to unlock it again on the new hostname.
+
+### First migration from a dedicated proxy
+
+The shared host has already migrated. On a host still using a dedicated proxy, prepare and pull the new app and proxy images first. Identify the owner of ports 80 and 443 and plan a cutover with a rollback to that stack. Stop the old listener during that window, then run the deployment. The game workflow refuses to dismantle a live legacy Caddy or stop a different project.
 
 The canonical reference files live in this repository:
 
@@ -98,7 +108,7 @@ services:
     environment:
       MIX_ENV: prod
       PHX_HOST: ${DOMAIN:-<game>.letz.tw}
-      PORT: ${PORT:-4000}
+      PORT: "4000"
       PHX_SERVER: "true"
       SECRET_KEY_BASE: ${SECRET_KEY_BASE:?SECRET_KEY_BASE must be set in .env}
       # Uncomment if using Postgres below:
@@ -113,6 +123,7 @@ services:
     labels:
       caddy: ${DOMAIN:-<game>.letz.tw}
       caddy.reverse_proxy: "{{upstreams 4000}}"
+      caddy.reverse_proxy.stream_close_delay: "2h"
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:$${PORT:-4000}/health >/dev/null || exit 1"]
       interval: 15s
@@ -153,6 +164,7 @@ When moving a game from an old hostname, use indexed `caddy_N` labels (YAML maps
     labels:
       caddy_0: ${DOMAIN:-new-name.letz.tw}
       caddy_0.reverse_proxy: "{{upstreams 4000}}"
+      caddy_0.reverse_proxy.stream_close_delay: "2h"
       caddy_1: ${REDIRECT_FROM_DOMAIN:-old-name.letz.tw}
       caddy_1.redir: "https://${DOMAIN:-new-name.letz.tw}{uri} permanent"
 ```
@@ -172,8 +184,6 @@ DEPLOY_PATH="${DEPLOY_PATH:-/opt/<game>}"
 DOMAIN="${DOMAIN:-<game>.letz.tw}"
 PROXY_DIR="${PROXY_DIR:-/opt/letz-proxy}"
 
-PROXY_DIR="$PROXY_DIR" bash "$DEPLOY_PATH/ensure-proxy.sh" "$DEPLOY_PATH/proxy-compose.yml"
-
 cd "$DEPLOY_PATH"
 
 if [ ! -f .env ]; then
@@ -189,12 +199,17 @@ ENV
   chmod 600 .env
 fi
 
-printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io --username "$GHCR_USERNAME" --password-stdin
 export IMAGE_TAG DOMAIN
-docker compose -f docker-compose.prod.yml pull app
+(
+  auth_dir=$(mktemp -d)
+  trap 'rm -rf -- "$auth_dir"' EXIT
+  export DOCKER_CONFIG="$auth_dir"
+  docker login ghcr.io --username "$GHCR_USERNAME" --password-stdin
+  docker compose -f docker-compose.prod.yml pull app
+)
+
+PROXY_DIR="$PROXY_DIR" bash "$DEPLOY_PATH/ensure-proxy.sh" "$DEPLOY_PATH/proxy-compose.yml"
 docker compose -f docker-compose.prod.yml up -d --wait --remove-orphans app
-docker logout ghcr.io || true
-docker image prune -f
 ```
 
 > If your game uses Postgres, also generate `POSTGRES_PASSWORD` in `.env` on first boot, wait for `db`, and run `docker compose -f docker-compose.prod.yml run --rm app /app/bin/<game> eval "MyGame.Release.migrate"` before `up -d --wait --remove-orphans app`.

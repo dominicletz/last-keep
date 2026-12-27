@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Verify Last Keep
 
+For a deployment change, run `node --test assets/js/image.test.js`. Check both `/r/TEST` and `/play/TESTER?name=A%20B&hero=ranger` on the legacy domain for the exact path and query in the permanent redirect. To test shared routing, use an isolated proxy and change a second route while walking. Count game sockets as well as ticks. A reconnect can hide a dropped connection.
+
 Compare `siege-recall-party.png` and `siege-close-party.png` from `playBySymbols`. Healthy heroes have no bars. The ranger's long name must disappear before it covers the mage and return on separation.
 
 Run `playBySymbols` and `sailTogether`. Compare `siege-mage-stars.png`, `siege-ranger-stars.png`, `siege-workers.png`, `siege-symbol-map.png` and `siege-recall-party.png`. On the phone, check the four flowers in `siege-safe-map.png` and the actions in `siege-crossing-phone.png`. Inspect `siege-peace.png`, both ship screenshots and `siege-crossing.png`. Both recalled heroes must be distinguishable and the boarding button must clear their stars. Compare `siege-flight.png` with `siege-frostlands.png`. Both players arrive with their upgrades and the guest can start a fresh party via Continue.

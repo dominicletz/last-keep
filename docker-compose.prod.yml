@@ -7,7 +7,7 @@ services:
     environment:
       MIX_ENV: prod
       PHX_HOST: ${DOMAIN:-last-keep.letz.tw}
-      PORT: ${PORT:-4000}
+      PORT: "4000"
       PHX_SERVER: "true"
       SECRET_KEY_BASE: ${SECRET_KEY_BASE:?SECRET_KEY_BASE must be set in .env}
       HIGHSCORE_PATH: /data/highscores.json
@@ -21,6 +21,7 @@ services:
     labels:
       caddy_0: ${DOMAIN:-last-keep.letz.tw}
       caddy_0.reverse_proxy: "{{upstreams 4000}}"
+      caddy_0.reverse_proxy.stream_close_delay: "2h"
       caddy_1: ${REDIRECT_FROM_DOMAIN:-agentyard.letz.tw}
       caddy_1.redir: "https://${DOMAIN:-last-keep.letz.tw}{uri} permanent"
     healthcheck:
