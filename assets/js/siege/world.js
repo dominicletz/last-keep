@@ -1,5 +1,7 @@
 import { daylight } from "./signals.js"
 import { stockpiles } from "./settlement.js"
+import { paintPeace } from "./peace.js"
+import { partyLabels } from "./party.js"
 import { shadeValley, shadow } from "./sky.js"
 import { paintSignals } from "./land-effects.js"
 import { icon } from "./icons.js"
@@ -75,7 +77,8 @@ function fire(ctx, x, y, t) {
   }
   box(ctx, "#fff8c0", x - 2, y - 8, 6, 9)
 }
-function atmosphere(ctx, t, sky, hp, view, land) {
+function atmosphere(ctx, t, sky, hp, view, state) {
+  const { land, ship } = state
   const { night, dusk } = sky
   shadeValley(ctx, view, sky, tools)
   if (night || dusk > 0) {
@@ -98,30 +101,53 @@ function atmosphere(ctx, t, sky, hp, view, land) {
   pennon(ctx, t)
   ctx.save()
   ctx.translate(view.x, view.y)
-  for (let i = 0; i < 65; i++) {
+  if (ship) light(ctx, 685, 110, 846, "#ffe58726")
+  for (let i = 0; i < (ship ? 34 : 65); i++) {
     const x = (i * 369.8 + Math.sin(i + t * 0.0015) * 14) % 1280
     const y = (i * 197.9 + 720 - ((t * (0.004 + (i % 4) * 0.002)) % 720)) % 720
-    if (land === 2 || land === 4) {
-      const falling = (i * 229.47 + t * (land === 2 ? 0.049 : 0.47)) % 720
-      if (land === 2) box(ctx, "#ffffffe0", x, falling, 4, 4)
-      else box(ctx, "#bde7fb66", x, falling, 2, 17)
+    if (land === 2) {
+      const falling = (i * 229.47 + t * (ship ? 0.022 : 0.042) * (1 + (i % 3) * 0.18)) % 720
+      const flake = 2 + (i % 4)
+      box(ctx, "#ffffffe0", x + Math.sin(falling * 0.015 + i) * 16, falling, flake, flake)
+      continue
+    }
+    if (land === 4 && !ship) {
+      const falling = (i * 229.47 + t * 0.47) % 720
+      const u = (x + 1280 - falling * 0.18) % 1280
+      for (let j = 0; j < 3; j++) box(ctx, "#bde7fb66", u - j, falling + j * 6, 2, 6)
+      const splash = (t * 0.0015 + i * 0.64) % 1
+      if (i < 30 && splash < 0.44) oval(ctx, x, (i * 267) % 720, 23 * splash, 10 * splash, null, "#d1fff954", 1.5)
       continue
     }
     const pulse = Math.sin(t * 0.002 + i * 35)
     if (pulse < 0) continue
     ctx.globalAlpha = pulse
-    if (land === 3 || land === 5) {
-      light(ctx, x, y, 14, land === 3 ? "#ff3e1aee" : "#c535eddd")
-      box(ctx, land === 3 ? "#ffae46" : "#ff8bff", x, y, 4, 4)
+    if (!ship && (land === 3 || land === 5)) {
+      const v = land === 3 ? (y * 3) % 720 : y + 22 * Math.cos(i + t * 0.002)
+      light(ctx, x, v, 14, land === 3 ? "#ff3e1aee" : "#c535eddd")
+      box(ctx, land === 3 ? "#ffae46" : "#ff8bff", x, v, 4, 4)
+      if (land === 5) box(ctx, "#fbd8ff", x + 1, v - 3, 2, 10)
       continue
     }
     if (night) light(ctx, x, y, 9, "#d4ff5988")
     box(ctx, night ? "#faff8a" : "#fffeb3", x, y, 3, 3)
   }
+  if (ship || (land === 1 && !night)) {
+    const crossing = (t * 0.074) % 3100
+    ctx.globalAlpha = 0.8
+    for (let i = 0; i < 5; i++) {
+      const x = crossing - 110 - i * 32
+      const y = 110 + Math.sin(i + t * 0.0012) * 6 + i * 9
+      for (let j = -4; j <= 4; j++) {
+        const lift = Math.abs(j) * Math.sin(i + t * 0.013)
+        box(ctx, ship ? "#fff1c8" : "#151e34", x + j * 2, y - lift, 2, j ? 2 : 4)
+      }
+    }
+  }
   ctx.restore()
 }
 
-function warning(ctx, { x, y, count }, t, build) {
+function warning(ctx, { x, y, count }, t, build, symbols) {
   if (!count) return
   const dx = x < 640 ? 1 : -1
   const pulse = Math.sin(t * 0.004)
@@ -163,6 +189,23 @@ function warning(ctx, { x, y, count }, t, build) {
   }
   const px = x,
     py = y + 24
+  if (symbols) {
+    const columns = Math.min(count, 10)
+    const rows = Math.ceil(count / columns)
+    const w = columns * 6 + 8
+    box(ctx, "#2b1624", px - w / 2, py - 10, w, rows * 6 + 8)
+    for (let i = 0; i < count; i++) {
+      box(
+        ctx,
+        i % 10 < 5 ? "#fff5b0" : "#ff8b58",
+        px - w / 2 + 5 + (i % columns) * 6,
+        py - 6 + Math.floor(i / columns) * 6,
+        4,
+        5
+      )
+    }
+    return
+  }
   box(ctx, "#281825", px - 32, py - 15, 64, 30)
   box(ctx, "#d74738", px - 30, py - 13, 60, 26)
   box(ctx, "#791d32", px - 28, py - 11, 56, 22)
@@ -172,7 +215,7 @@ function warning(ctx, { x, y, count }, t, build) {
   label(ctx, "×" + count, px + 9, py + 1, "#fff8d4", 17)
 }
 
-function chest(ctx, { x, y }, t) {
+function chest(ctx, { x, y }, t, symbols) {
   light(ctx, x, y, 60, "#ffd64194")
   oval(ctx, x, y + 10, 25, 7, "#23212877")
   const bob = Math.round(Math.sin(t * 0.005) * 2)
@@ -196,8 +239,12 @@ function chest(ctx, { x, y }, t) {
     const u = Math.sin(i * 53) * 22
     box(ctx, "#fff7b2", u, -height - 12, 3, 3)
   }
-  ctx.drawImage(timber, -23, 16, 20, 20)
-  label(ctx, "+4", 10, 26, "#ffdd7d")
+  if (symbols) {
+    for (let i = 0; i < 4; i++) ctx.drawImage(timber, i * 14 - 30, 16, 18, 18)
+  } else {
+    ctx.drawImage(timber, -23, 16, 20, 20)
+    label(ctx, "+4", 10, 26, "#ffdd7d")
+  }
   ctx.restore()
 }
 
@@ -303,48 +350,25 @@ function actor(ctx, entity, scene, mine, t, night) {
   }
   oval(ctx, x, foot, 24, 9, "#0b112578")
   const lift = role === "hexer" ? 6 + Math.sin(t * 0.005) * 3 : 0
-  figure(ctx, role, x, foot - lift, t + x, facing, undefined, t - step < 80 ? Math.sin(t * 0.018) : 0)
+  figure(ctx, role, x, foot - lift, t + x, facing, undefined, t - step < 80 ? Math.sin(t * 0.018) : 0, entity)
   const top = foot - figureHeight(role) - (role === "hexer" ? 9 : 0)
   if (!entity.role) {
     hpBar(ctx, x, top - 9, entity, role === "boss" ? 80 : 38, "#ff554c")
-    if (role === "boss") label(ctx, "Warlord", x, top - 23, "#ffe0a2")
+    if (role === "boss" && !scene.symbols) label(ctx, "Warlord", x, top - 23, "#ffe0a2")
   }
 }
 
-function nameplates(ctx, players, myId, t, view) {
-  const taken = []
-  const living = players.filter(
-    (p) => p.hp > 0 && p.x >= view.x && p.x <= view.x + 1280 && p.y > view.y && p.y < view.y + 740
-  )
-  const priority = living.sort((a, b) => Number(b.id === myId) - Number(a.id === myId))
-  for (const hero of priority) {
+function nameplates(ctx, players, myId, view, symbols) {
+  ctx.font = "bold 16px 'Trebuchet MS', sans-serif"
+  const tags = partyLabels(players, myId, view, symbols, figureHeight, (name) => ctx.measureText(name).width)
+  for (const { hero, x, nameY, barY } of tags) {
     const mine = hero.id === myId
-    const x = Math.round(hero.x)
-    const top = Math.round(hero.y + 10 - figureHeight(hero.role))
-    ctx.font = "bold 16px 'Trebuchet MS', sans-serif"
-    const width = Math.min(145, Math.max(64, ctx.measureText(hero.name).width))
-    const free = (y) =>
-      y >= view.y + 89 &&
-      y <= view.y + 606 &&
-      !taken.some((rect) => Math.abs(y - rect.y) < 37 && Math.abs(x - rect.x) < (width + rect.width) / 2 + 6)
-    let y = top - 22
-    let row = 0
-    while (!free(y) && row <= living.length) {
-      row++
-      y = row % 2 ? hero.y + 36 + Math.floor(row / 2) * 38 : top - 22 - row * 19
-    }
-    taken.push({ x, y, width })
-    const color = mine ? "#ffdc73" : "#b9ebff"
-    hpBar(ctx, x, y + 13, hero, 60, mine ? "#61ed84" : "#6fd5fc")
-    label(ctx, hero.name, x, y, color, 16)
-    if (mine && y === top - 22) {
-      for (let j = 0; j < 5; j++)
-        box(ctx, color, x - 10 + j * 2, top - 42 + j * 2 + Math.sin(t * 0.005) * 2, 20 - j * 4, 2)
-    }
+    if (barY !== null) hpBar(ctx, x, barY, hero, 60, mine ? "#61ed84" : "#6fd5fc")
+    if (nameY !== null) label(ctx, hero.name, x, nameY, mine ? "#ffdc73" : "#b9ebff", 16)
   }
 }
 
-function effect(ctx, fx, p) {
+function effect(ctx, fx, p, symbols) {
   const { x, y, tx, ty, kind, amount } = fx
   const color = {
     slash: "#fffbc9",
@@ -395,7 +419,7 @@ function effect(ctx, fx, p) {
     box(ctx, j % 3 === 0 ? "#fffed3" : color, u + Math.cos(a) * d, v + Math.sin(a) * d - p * 20, 5, 5)
   }
   ctx.globalAlpha = Math.min(1, (1 - p) * 4)
-  if (amount)
+  if (amount && !symbols)
     label(
       ctx,
       (kind === "heal" || kind === "build" ? "+" : "") + amount,
@@ -411,11 +435,12 @@ export function landPainting(ctx) {
   return scenes.get(ctx)?.ground
 }
 
-export function draw(ctx, state, myId, timeMs, hoverSiteId, chosen, signals) {
+export function draw(ctx, state, myId, timeMs, hoverSiteId, chosen, signals, symbols) {
   if (!scenes.has(ctx)) scenes.set(ctx, { actors: new Map(), effects: new Map() })
   const scene = scenes.get(ctx)
   if (state.terrainSeed !== scene.seed) scene.effects.clear()
   scene.sky = daylight(state)
+  scene.symbols = symbols
   const { night } = scene.sky
   const t = timeMs
   ctx.save()
@@ -425,13 +450,14 @@ export function draw(ctx, state, myId, timeMs, hoverSiteId, chosen, signals) {
   ground(ctx, scene, state, view, t, tools)
   shadow(ctx, scene.sky, 640, 370, 168, 70)
   if (view.x < 880 && view.x > -870 && view.y > -410 && view.y < 395) stockpiles(ctx, state, t, tools)
-  atmosphere(ctx, t, scene.sky, state.hp / state.maxHp, view, state.land)
+  atmosphere(ctx, t, scene.sky, state.hp / state.maxHp, view, state)
   landmarks(ctx, state, t, view, scene.sky, tools)
-  for (const lane of state.lanes) warning(ctx, lane, t, !night)
+  for (const lane of state.lanes) warning(ctx, lane, t, !night, symbols)
   for (const fx of state.effects) {
     if (!scene.effects.has(fx.id)) scene.effects.set(fx.id, { fx, start: t })
   }
   for (const site of state.sites) {
+    if (state.ship && !site.kind) continue
     const built = state.effects.find((fx) => fx.kind === "build" && fx.tx === site.x && fx.ty === site.y)
     const progress = built ? Math.min(1, (t - scene.effects.get(built.id).start + 90) / 420) : 1
     if (site.kind) shadow(ctx, scene.sky, site.x, site.y, site.kind === "tower" ? 112 : 38, 29)
@@ -445,7 +471,8 @@ export function draw(ctx, state, myId, timeMs, hoverSiteId, chosen, signals) {
       progress
     )
   }
-  if (state.cache) chest(ctx, state.cache, t)
+  paintPeace(ctx, state, t, view, tools)
+  if (state.cache) chest(ctx, state.cache, t, symbols)
   for (const enemy of state.enemies) if (enemy.kind === "hexer") hexWarning(ctx, enemy, t)
   scene.next = new Map()
   const actors = [...state.enemies, ...state.players]
@@ -455,12 +482,12 @@ export function draw(ctx, state, myId, timeMs, hoverSiteId, chosen, signals) {
   }
   const hero = state.players.find((p) => p.id === myId)
   if (hero) actor(ctx, hero, scene, true, t, night)
-  nameplates(ctx, state.players, myId, t, view)
-  paintSignals(ctx, signals, t, state, tools)
+  nameplates(ctx, state.players, myId, view, symbols)
+  paintSignals(ctx, signals, t, state, tools, view)
   scene.actors = scene.next
   for (const [id, { fx, start }] of scene.effects) {
     const p = (t - start) / 580
-    if (p < 1) effect(ctx, fx, p)
+    if (p < 1) effect(ctx, fx, p, symbols)
     else if (!state.effects.some((active) => active.id === id)) scene.effects.delete(id)
   }
   ctx.restore()

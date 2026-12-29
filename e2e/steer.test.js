@@ -1,7 +1,8 @@
 const assert = require("node:assert/strict")
 const { test } = require("node:test")
 const { keepSolid, keysAround } = require("../assets/js/input.js")
-const { westStep, axes, keysFor, settleFields, stoppedTick, walkHitsKeep, noteNorth, noteProgress, walkLoop } = require("./steer")
+const { placementReason } = require("../assets/js/hud.js")
+const { westStep, axes, keysFor, settleFields, stoppedTick, wallAim, watchPosts, walkHitsKeep, noteNorth, noteProgress, walkLoop } = require("./steer")
 
 const SPEED = 155
 const DT = 0.05
@@ -34,6 +35,34 @@ function walk(start, goal) {
   }
   return { ok: Math.hypot(goal.x - x, goal.y - y) <= 30, t, x, y }
 }
+
+test("the first wall snaps to a legal site from every side of the keep", () => {
+  const reason = (me) => placementReason({ ...me, range: 180 }, wallAim(me), { wood: 48 }, {
+    kind: "wall", claimed: [], buildings: []
+  })
+  assert.equal(reason({ x: -119.9, y: -48.1 }), "")
+  for (let x = -140; x <= 140; x += 2) {
+    for (let y = -140; y <= 140; y += 2) {
+      if (Math.hypot(x, y) >= 140 || keepSolid(x, y)) continue
+      assert.equal(reason({ x, y }), "", `wall from (${x}, ${y})`)
+    }
+  }
+})
+
+test("a warrior can chase a goblin attacking the opposite wall of the keep", () => {
+  const result = walk({ x: 120, y: 0 }, { x: -115, y: 0 })
+  assert.equal(result.ok, true, JSON.stringify(result))
+})
+
+test("both first-night watch posts are reachable from the far face of the keep", () => {
+  for (const goal of Object.values(watchPosts)) {
+    assert.equal(keepSolid(goal.x, goal.y), false)
+    for (const start of [{ x: -35.8, y: -117.6 }, { x: -119.9, y: -48.1 }, { x: 70.7, y: -109.6 }]) {
+      const result = walk(start, goal)
+      assert.equal(result.ok, true, JSON.stringify({ start, goal, result }))
+    }
+  }
+})
 
 test("the keep face takes the tangent, not due west", () => {
   const keys = keysAround(73.5, 0, -400, 80)
@@ -241,6 +270,40 @@ test("a walk that cannot arrive returns the last pose when the deadline passes",
   const result = await simWalk(sim, 10_000, 18, 2_000)
   assert.equal(result.ok, false)
   assert.ok(result.last.x > 0)
+})
+
+test("a walk that circles an 18-unit target switches to taps before a sample lands inside", async () => {
+  for (const delay of [0, 60, 140, 205, 260]) {
+    const x = link(delay, 120)
+    const y = link(delay, 0)
+    const goal = { x: -122, y: -252 }
+    const gap = (p) => Math.hypot(goal.x - p.x, goal.y - p.y)
+    const advance = (ms) => [x, y].forEach((axis) => axis.advance(ms))
+    const result = await walkLoop({
+      done: (pose) => gap(pose) <= 18,
+      brake: (pose) => gap(pose) <= 72,
+      expired: () => x.now >= 20_000,
+      step: async () => {
+        const pose = { x: x.view.x, y: y.view.x }
+        const dir = axes(keysFor(pose, goal))
+        x.hold(dir.x)
+        y.hold(dir.y)
+        return pose
+      },
+      pause: async () => advance(130),
+      tap: async () => advance(100),
+      settle: async () => {
+        x.hold(0)
+        y.hold(0)
+        x.ack()
+        y.ack()
+        advance(100)
+        return { x: x.view.x, y: y.view.x }
+      }
+    })
+    assert.equal(result.ok, true)
+    assert.ok(gap({ x: x.x, y: y.x }) <= 18)
+  }
 })
 
 test("the west caption walk leaves a blocked north leg and stays west past the houses", () => {

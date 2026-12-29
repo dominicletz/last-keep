@@ -1,9 +1,10 @@
 import assert from "node:assert/strict"
-import { execFileSync } from "node:child_process"
+import { execFile, execFileSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import test from "node:test"
+import { promisify } from "node:util"
 import { fileURLToPath } from "node:url"
 
 const assetsDir = fileURLToPath(new URL("..", import.meta.url))
@@ -83,6 +84,8 @@ test("the deploy uses the shared caddy-docker-proxy, redirects agentyard, and wa
   assert.match(compose, /PHX_HOST:\s*\$\{DOMAIN:-last-keep\.letz\.tw\}/)
   assert.match(compose, /caddy_0:\s*\$\{DOMAIN:-last-keep\.letz\.tw\}/)
   assert.match(compose, /caddy_0\.reverse_proxy:\s*"\{\{upstreams 4000\}\}"/)
+  assert.match(compose, /PORT: "4000"/)
+  assert.match(compose, /caddy_0\.reverse_proxy\.stream_close_delay: "2h"/)
   assert.match(compose, /caddy_1:\s*\$\{REDIRECT_FROM_DOMAIN:-agentyard\.letz\.tw\}/)
   assert.match(compose, /caddy_1\.redir:\s*"https:\/\/\$\{DOMAIN:-last-keep\.letz\.tw\}\{uri\} permanent"/)
 
@@ -128,77 +131,169 @@ test("the deploy uses the shared caddy-docker-proxy, redirects agentyard, and wa
   assert.match(workflow, /BASE_URL:\s*https:\/\/\$\{\{\s*env\.DEPLOY_DOMAIN\s*\}\}/)
   assert.match(workflow, /deploy\/proxy-compose\.yml/)
   assert.match(workflow, /deploy\/ensure-proxy\.sh/)
+  assert.match(workflow, /'\/r\/TEST' '\/play\/TESTER\?name=A%20B&hero=ranger'/)
+  assert.match(workflow, /"\$GITHUB_TOKEN" \| ssh/)
+  assert.doesNotMatch(workflow, /GITHUB_TOKEN='\$GITHUB_TOKEN'/)
 })
 
-test("remote.sh migrates an existing .env to the new domain while preserving secrets", () => {
+function deployHost(t) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "last-keep-deploy-"))
-  try {
-    const deployDir = path.join(tmp, "app")
-    const proxyDir = path.join(tmp, "proxy")
-    const binDir = path.join(tmp, "bin")
-    fs.mkdirSync(deployDir)
-    fs.mkdirSync(binDir)
-
-    fs.copyFileSync(path.join(root, "deploy/remote.sh"), path.join(deployDir, "remote.sh"))
-    fs.copyFileSync(path.join(root, "deploy/ensure-proxy.sh"), path.join(deployDir, "ensure-proxy.sh"))
-    fs.copyFileSync(path.join(root, "deploy/proxy-compose.yml"), path.join(deployDir, "proxy-compose.yml"))
-    fs.copyFileSync(path.join(root, "docker-compose.prod.yml"), path.join(deployDir, "docker-compose.prod.yml"))
-
-    // Deliberately omit the trailing newline to ensure awk keeps keys separated.
-    const envPath = path.join(deployDir, ".env")
-    fs.writeFileSync(
-      envPath,
-      "SECRET_KEY_BASE=keepme\nPHX_HOST=agentyard.letz.tw\nDOMAIN=agentyard.letz.tw\nPORT=4000\nPERF_KEEP_TOKEN=tok123",
-      { mode: 0o600 }
-    )
-
-    const logFile = path.join(tmp, "docker.log")
-    const fakeDocker = path.join(binDir, "docker")
-    fs.writeFileSync(
-      fakeDocker,
-      `#!/bin/sh
-echo "$*" >> "${logFile}"
-if [ "$1" = "inspect" ]; then
-  echo "true"
-fi
-exit 0
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }))
+  const proxy = path.join(tmp, "proxy")
+  const bin = path.join(tmp, "bin")
+  fs.mkdirSync(proxy)
+  fs.mkdirSync(bin)
+  fs.writeFileSync(
+    path.join(bin, "docker"),
+    `#!/bin/bash
+set -eu
+echo "$*" >> "$DEPLOY_PATH/calls"
+case "$*" in
+  login*)
+    [[ "$DOCKER_CONFIG" == "$TMPDIR/"* ]]
+    echo "$DOCKER_CONFIG" > "$DEPLOY_PATH/auth"
+    cat > "$DOCKER_CONFIG/token"
+    ;;
+  "compose -f docker-compose.prod.yml pull app")
+    if [ -n "$PEER" ]; then
+      touch "$TMPDIR/$IMAGE_TAG.ready"
+      for i in {1..300}; do
+        [ ! -f "$TMPDIR/$PEER.ready" ] || break
+        sleep 0.01
+      done
+      test -f "$TMPDIR/$PEER.ready"
+    fi
+    test "$(cat "$DOCKER_CONFIG/token")" = "$IMAGE_TAG"
+    test "$IMAGE_TAG" != broken
+    ;;
+  "network inspect letz-proxy") test -f "$PROXY_DIR/network" ;;
+  "network create letz-proxy") touch "$PROXY_DIR/network" ;;
+  inspect*) cat "$PROXY_DIR/state" ;;
+  ps*) [ ! -f "$PROXY_DIR/legacy" ] || echo legacy-id ;;
+  "start letz-proxy"|*" up -d --no-recreate caddy") echo true > "$PROXY_DIR/state" ;;
+  "compose -f docker-compose.prod.yml up -d --wait --remove-orphans app") test "$(cat "$PROXY_DIR/state")" = true ;;
+  *) echo "unexpected docker $*" >&2; exit 1 ;;
+esac
 `,
-      { mode: 0o755 }
-    )
-
-    execFileSync("bash", ["remote.sh"], {
-      cwd: deployDir,
+    { mode: 0o755 }
+  )
+  function game(name, peer = "") {
+    const dir = path.join(tmp, name)
+    fs.mkdirSync(dir)
+    for (const file of ["deploy/remote.sh", "deploy/ensure-proxy.sh", "deploy/proxy-compose.yml", "docker-compose.prod.yml"]) {
+      fs.copyFileSync(path.join(root, file), path.join(dir, path.basename(file)))
+    }
+    const options = {
+      cwd: dir,
       env: {
         ...process.env,
-        PATH: `${binDir}:${process.env.PATH}`,
-        DEPLOY_PATH: deployDir,
-        PROXY_DIR: proxyDir,
+        PATH: `${bin}:${process.env.PATH}`,
+        TMPDIR: tmp,
+        DEPLOY_PATH: dir,
+        PROXY_DIR: proxy,
         DOMAIN: "last-keep.letz.tw",
         REDIRECT_FROM_DOMAIN: "agentyard.letz.tw",
-        IMAGE_TAG: "deadbeef",
+        IMAGE_TAG: name,
+        PEER: peer,
         GHCR_USERNAME: "dominicletz",
-        GITHUB_TOKEN: "dummy"
+        GITHUB_TOKEN: name,
+        DOCKER_CONFIG: path.join(tmp, "shared")
       }
-    })
-
-    const updated = fs.readFileSync(envPath, "utf8")
-    const lines = updated.trimEnd().split("\n")
-    assert.ok(lines.includes("SECRET_KEY_BASE=keepme"))
-    assert.ok(lines.includes("PERF_KEEP_TOKEN=tok123"))
-    assert.ok(lines.includes("PORT=4000"))
-    assert.ok(lines.includes("PHX_HOST=last-keep.letz.tw"))
-    assert.ok(lines.includes("DOMAIN=last-keep.letz.tw"))
-    assert.ok(!updated.includes("agentyard.letz.tw"))
-    assert.equal(fs.statSync(envPath).mode & 0o777, 0o600)
-
-    const calls = fs.readFileSync(logFile, "utf8")
-    assert.match(calls, /network inspect letz-proxy/)
-    assert.match(calls, /compose -f .*docker-compose\.yml --project-directory .* up -d/)
-    assert.match(calls, /compose -f docker-compose\.prod\.yml up -d --wait --remove-orphans app/)
-    assert.doesNotMatch(calls, /--force-recreate/)
-  } finally {
-    fs.rmSync(tmp, { recursive: true, force: true })
+    }
+    const read = (file) => fs.readFileSync(path.join(dir, file), "utf8")
+    return {
+      options,
+      envPath: path.join(dir, ".env"),
+      run: () => promisify(execFile)("bash", ["remote.sh"], options),
+      calls: () => read("calls"),
+      auth: () => read("auth").trim()
+    }
   }
+  return { proxy, game }
+}
+
+test("remote.sh migrates an existing .env to the new domain while preserving secrets", (t) => {
+  const { game } = deployHost(t)
+  const app = game("deadbeef")
+  const { envPath, options } = app
+  // Deliberately omit the trailing newline to ensure awk keeps keys separated.
+  fs.writeFileSync(
+    envPath,
+    "SECRET_KEY_BASE=keepme\nPHX_HOST=agentyard.letz.tw\nDOMAIN=agentyard.letz.tw\nPORT=4000\nPERF_KEEP_TOKEN=tok123",
+    { mode: 0o600 }
+  )
+
+  options.env.GITHUB_TOKEN = ""
+  execFileSync("bash", ["remote.sh"], { ...options, input: "deadbeef\n" })
+
+  const updated = fs.readFileSync(envPath, "utf8")
+  const lines = updated.trimEnd().split("\n")
+  assert.ok(lines.includes("SECRET_KEY_BASE=keepme"))
+  assert.ok(lines.includes("PERF_KEEP_TOKEN=tok123"))
+  assert.ok(lines.includes("PORT=4000"))
+  assert.ok(lines.includes("PHX_HOST=last-keep.letz.tw"))
+  assert.ok(lines.includes("DOMAIN=last-keep.letz.tw"))
+  assert.ok(!updated.includes("agentyard.letz.tw"))
+  assert.equal(fs.statSync(envPath).mode & 0o777, 0o600)
+
+  const calls = app.calls()
+  assert.match(calls, /network inspect letz-proxy/)
+  assert.match(calls, /compose -f .*docker-compose\.yml --project-directory .* up -d/)
+  assert.match(calls, /compose -f docker-compose\.prod\.yml up -d --wait --remove-orphans app/)
+  assert.doesNotMatch(calls, /--force-recreate/)
+  assert.match(calls, /network create letz-proxy/)
+  assert.match(calls, /pull app/)
+  assert.ok(calls.indexOf("pull app") < calls.indexOf("network inspect"))
+  assert.equal(fs.existsSync(app.auth()), false)
+})
+
+test("concurrent games pull with separate credentials and bootstrap one proxy", async (t) => {
+  const { game } = deployHost(t)
+  const a = game("first", "second")
+  const b = game("second", "first")
+  await Promise.all([a.run(), b.run()])
+  assert.notEqual(a.auth(), b.auth())
+  const calls = a.calls() + b.calls()
+  assert.equal(calls.match(/network create letz-proxy/g)?.length, 1)
+  assert.equal(calls.match(/up -d --no-recreate caddy/g)?.length, 1)
+  for (const app of [a, b]) {
+    assert.equal(fs.existsSync(app.auth()), false)
+    assert.match(app.calls(), /up -d --wait --remove-orphans app/)
+    assert.doesNotMatch(app.calls(), /logout|prune| down|rm -f/)
+  }
+})
+
+test("a second game leaves the host proxy configuration and containers alone", async (t) => {
+  const { game, proxy } = deployHost(t)
+  const config = path.join(proxy, "docker-compose.yml")
+  fs.writeFileSync(config, "operator configuration")
+  fs.writeFileSync(path.join(proxy, "network"), "")
+  fs.writeFileSync(path.join(proxy, "legacy"), "")
+  fs.writeFileSync(path.join(proxy, "state"), "true")
+  const live = game("live")
+  await live.run()
+  assert.doesNotMatch(live.calls(), /ps |start |--project-directory|network create/)
+
+  fs.writeFileSync(path.join(proxy, "state"), "false")
+  const stopped = game("stopped")
+  await stopped.run()
+  assert.match(stopped.calls(), /start letz-proxy/)
+  assert.doesNotMatch(stopped.calls(), /--project-directory/)
+  assert.equal(fs.readFileSync(config, "utf8"), "operator configuration")
+})
+
+test("failed pulls clean up credentials and a legacy proxy needs a deliberate cutover", async (t) => {
+  const { game, proxy } = deployHost(t)
+  const broken = game("broken")
+  await assert.rejects(broken.run())
+  assert.match(broken.calls(), /pull app/)
+  assert.doesNotMatch(broken.calls(), /network|inspect|up -d/)
+  assert.equal(fs.existsSync(broken.auth()), false)
+
+  fs.writeFileSync(path.join(proxy, "legacy"), "")
+  const migration = game("migration")
+  await assert.rejects(migration.run(), /Legacy Last Keep Caddy/)
+  assert.doesNotMatch(migration.calls(), /rm -f| down|up -d/)
 })
 
 test("the production image copies every module the client bundle imports", () => {

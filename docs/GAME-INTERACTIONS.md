@@ -18,7 +18,11 @@ The log rack and cart at the keep show the party’s stores. The crest gives exa
 
 Each visible gate carries the seals that block a strike. A single moon means the first dawn. On the last gate, the house and paired moons mark the remaining outpost and second-night requirements. Each condition drops its own seal. The gate cracks as it loses health, then the road sprouts flowers. The surviving road that gets the extra wolf flashes red.
 
-The fourth gate needs an outpost and two successful defenses. Breaking it clears the land. Traveling keeps hero upgrades and starts a fresh settlement. The browser saves a signed unlock for starting a new room on the next land. Defeat retries the current land.
+The fourth gate needs an outpost and two successful defenses. Breaking it restores every hero and the keep, clears the raid and the dawn chest, and stops the day clock. Heroes normally join, recall and revive at individual positions around the keep. Everyone can still walk, reveal terrain, claim discoveries, spend points and recall. Villagers come outside to celebrate. Building and combat end.
+
+The skyship moors southeast of the keep. Recall is ready immediately and each hero has a separate landing spot. [Siege](../lib/last_keep/siege.ex) checks that the hero confirming travel is alive and within 190 units of the ship. Any one hero can take the whole party across. The next settlement starts fresh with the party's upgrades and unspent points. Confirming a new campaign after Dark Citadel resets the heroes in Greenlands. Defeat retries the current land with fresh heroes.
+
+Each browser saves a signed unlock for the highest starting land reached. Continue creates a new party there. Labels and sound preferences are local to the device. The map eye hides words and numbers during play, including damage numbers, while leaving sound, the guide and accessible control names available.
 
 Greenlands introduces the four roads. Frostlands adds wolves, Ashlands brings ogres earlier, Drowned Kingdom doubles timber from kills and Dark Citadel brings a boss every third night. Destroying its final gate completes the campaign.
 

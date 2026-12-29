@@ -4,6 +4,8 @@ import { visibleSignals } from "./siege/land-effects.js"
 import { rewards } from "./siege/rewards.js"
 import { celebrate } from "./siege/celebration.js"
 import { paintChart } from "./siege/atlas.js"
+import { lands, showOutcome } from "./siege/voyage.js"
+import { icon } from "./siege/icons.js"
 import { Socket } from "phoenix"
 import { draw, portrait, landPainting } from "./siege/world.js"
 import { controls } from "./siege/controls.js"
@@ -20,6 +22,7 @@ const cards = [...document.querySelectorAll("[data-role]")]
 const field = $("#field")
 const context = field.getContext("2d")
 const audio = sound($("#sound"))
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)")
 let role,
   channel,
   id,
@@ -29,7 +32,6 @@ let role,
   connected = false
 let waypoint
 let camera = { x: 0, y: 0 }
-const lands = ["Greenlands", "Frostlands", "Ashlands", "Drowned Kingdom", "Dark Citadel"]
 let hud, input, tipTimer
 let celebrations = []
 let signals = []
@@ -39,17 +41,18 @@ const finds = {
   ruin: "Found a relic · Everyone gains an upgrade",
   shrine: "Party healed · Keep restored"
 }
-function showMap() {
+function showMap(symbols) {
   const view = state
   $("#atlas h2").textContent = view.land + " / 5 · " + view.landName
+  const explored = Math.round(view.explored.length / 6.4)
   $("#quest").textContent =
-    (view.wave === 1 ? "Survive night one. " : "") +
-    (seal(view) || "Destroy the four gates.") +
-    " · " +
-    Math.round(view.explored.length / 6.4) +
-    "% explored" +
-    (view.time ? " · " + view.time + "s" : "")
-  paintChart($("#chart"), view, id, true, landPainting(context), waypoint)
+    objective(view) + " · " + explored + "% explored" + (view.time ? " · " + view.time + "s" : "")
+  const marks = $("#road-marks")
+  if (marks.dataset.liberated !== String(view.liberated)) {
+    marks.dataset.liberated = view.liberated
+    marks.replaceChildren(...view.lanes.map((_, i) => icon(i < view.liberated ? "bloom" : "gate")))
+  }
+  paintChart($("#chart"), view, id, landPainting(context), waypoint, symbols)
 }
 $("#chart").onclick = (event) => {
   const box = event.currentTarget.getBoundingClientRect()
@@ -71,11 +74,20 @@ select("knight")
 $("#help").onclick = () => $("#guide").showModal()
 
 function command(action, fields = {}) {
-  if (connected) channel.push("command", { action, ...fields })
+  if (!connected) return
+  if (state?.phase === "won" && ["strike", "ultimate", "skill", "dash"].includes(action)) return
+  channel.push("command", { action, ...fields })
 }
-function message(text) {
+function message(text, symbol) {
   clearTimeout(tipTimer)
-  $("#notice").textContent = text
+  const notice = $("#notice")
+  notice.textContent = ""
+  if (text) {
+    const words = document.createElement("span")
+    words.textContent = text
+    if (symbol) notice.append(icon(symbol))
+    notice.append(words)
+  }
   if (text)
     tipTimer = setTimeout(() => {
       $("#notice").textContent = ""
@@ -83,22 +95,23 @@ function message(text) {
 }
 
 $("#restart").onclick = () => command(state.phase === "won" && state.land < 5 ? "next" : "restart")
+$("#stay").onclick = () => $("#end").close()
 $("#invite").onclick = async () => {
   try {
     await navigator.clipboard.writeText(location.href)
-    message("Invite link copied")
+    message("Invite link copied", "party")
   } catch {
     window.prompt("Copy this invite link", location.href)
   }
 }
 function update(view) {
+  const changes = landSignals(state, view)
   last = state?.terrainSeed === view.terrainSeed ? state : null
   state = view
   received = performance.now()
   const me = view.players.find((p) => p.id === id)
   if (!me) return
   const events = rewards(last, view)
-  const changes = landSignals(last, view)
   if (!last) {
     waypoint = null
     celebrations = []
@@ -106,15 +119,20 @@ function update(view) {
     $("#news").textContent = ""
     message("")
   } else {
-    if (me.hp === 0 && last.players.find((p) => p.id === id)?.hp) message("Fallen · Returning shortly")
+    if (me.hp === 0 && last.players.find((p) => p.id === id)?.hp) message("Fallen · Returning shortly", "vigor")
   }
   for (const change of changes) {
     if (change.kind === "claim") $("#news").textContent = finds[change.place]
     if (change.kind === "liberate") $("#news").textContent = "Gate shattered · Road secured"
     if (change.kind === "alarm") $("#news").textContent = "Keep under attack"
+    if (reduceMotion.matches && (change.kind === "victory" || change.kind === "sail")) continue
     signals.push({ ...change, start: received })
   }
   for (const event of events) celebrations.push({ ...event, start: received })
+  if (view.ship && !last?.ship) {
+    waypoint = null
+    $("#news").textContent = view.landName + " liberated · Explore or return to the skyship"
+  }
   audio.update(view, id, events, !last, changes)
   hud.observe(view, me, last, received, changes)
   field.setAttribute(
@@ -125,29 +143,20 @@ function update(view) {
       " enemies · " +
       view.sites.map((s) => s.kind || "empty").join(", ")
   )
-  const { phase, wave, kills } = view
-  $("#end").hidden = phase !== "over" && phase !== "won"
-  if (phase === "won") {
-    const next = lands[view.land]
-    $("#end h2").textContent = next ? view.landName + " liberated" : "The five lands are free"
-    $("#end p").textContent = next
-      ? "All four gates have fallen. Sail together to keep your upgrades."
-      : "You destroyed the last gate of the Dark Citadel. The campaign is complete."
-    $("#restart").textContent = next ? "Sail to " + next : "New campaign"
-  }
-  if (phase === "over" && last?.phase !== "over") {
-    $("#end h2").textContent = "Keep fallen"
-    $("#restart").textContent = "Fight again"
-    const best = Math.max(wave, Number(localStorage.getItem("bestNight")) || 0)
-    localStorage.setItem("bestNight", best)
-    $("#end p").textContent = "Night " + wave + " · " + kills + " slain · Best night " + best
-  }
+  if (view.phase === "over" && !$("#end").open) showOutcome(view)
+  else if ($("#end").open && view.phase !== "over" && !me.canSail) $("#end").close()
 }
 
-function seal(view) {
-  if (view.lastSeal === "outpost") return "Last gate · Reclaim a village with 2 stone"
-  if (view.lastSeal === "night") return "Last gate · Survive night two"
-  return ""
+function objective(view) {
+  if (view.ship) return "Land liberated · Skyship at the keep"
+  if (view.wave === 1) {
+    if (view.phase === "build" && !view.gates.length) return "Explore, then sound the horn"
+    return "Survive night one"
+  }
+  if (view.liberated < 3) return "Find and break the gates"
+  if (view.lastSeal === "outpost") return "Reclaim a village · 2 stone"
+  if (view.lastSeal === "night") return "Survive night two"
+  return "Break the last gate"
 }
 
 function blend(before, current, t) {
@@ -176,7 +185,7 @@ function frame(now) {
           }
         : state
     if (signals.length) signals = visibleSignals(signals, now)
-    camera = draw(context, scene, id, now, hud.hover, hud.chosen, signals)
+    camera = draw(context, scene, id, now, hud.hover, hud.chosen, signals, hud.symbols)
     const me = scene.players.find((p) => p.id === id)
     hud.place(scene, me, camera)
     if (celebrations.length || hud.perk) {
@@ -212,7 +221,7 @@ function frame(now) {
         context.restore()
       }
     }
-    if (input.striking() && scene.phase !== "over") {
+    if (input.striking() && scene.phase !== "over" && !scene.ship) {
       if (me?.hp) {
         context.save()
         context.strokeStyle = "#ffdf8d99"

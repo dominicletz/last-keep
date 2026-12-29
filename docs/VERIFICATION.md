@@ -681,3 +681,39 @@ The icon tests draw every symbol into a pixel grid. The sound tests check mute a
 [watchTheSun](../e2e/scenarios.js) plays until the second night without shortening the second day. It listens for three distinct bell partials on Web Audio, checks the sun’s travel, and verifies that the remote alarm points home until recall. [SiegeTest](../test/last_keep/siege_test.exs) checks the last daylight tick in each land. [Sound tests](../assets/js/siege/sound.test.js) cover the silence after a gate collapses, stereo direction, mono fallback and muting.
 
 [liberateRoad](../e2e/scenarios.js) captures the sealed gate, damage and flowers after the collapse. It verifies the time bonus and retaliation lane on both clients. Timber should arrive at dawn and move under the second player’s star. After defeat, `restartSiege` reloads two browsers in turn and checks that both heroes keep their seats and audio preferences. [LandTest](../test/last_keep/land_test.exs) removes the two final seals in either order. The [settlement tests](../assets/js/siege/settlement.test.js) check that timber and stone fill their own stores and that all four landmarks change after a claim.
+
+## 2026-12-22 Stopping after a delayed turn
+
+In [the second P1 production check](https://github.com/dominicletz/last-keep/actions/runs/50935037769/attempts/2), the Classic farmer missed the 18-unit target on both attempts. A browser with 205 ms each way reproduced the orbit. At 148 units per second, the farmer travels about 61 units in that round trip. The walk now releases within 72 units and corrects with short taps. The deadline is still 20 seconds. A position only counts after the server acknowledges key release and two later ticks agree within the original radius. [The steering test](../e2e/steer.test.js) runs both axes with round trips from 0 to 520 ms.
+
+[The co-op check](../e2e/scenarios.js) steers back toward the keep from the current position. It used to hold south even after passing it. Stopped walks sample the server tick independently of the browser paint rate.
+
+## 2026-12-22 P2 class rewards and the skyship
+
+[playBySymbols](../e2e/scenarios.js) checks a phone mage and a desktop ranger in one room. It records the notes each player hears for a shared ruin, checks text drawn on the field and map, and switches back to labels. The [actor tests](../assets/js/siege/actors.test.js) compare weapon, armor and boot pixels through three visual ranks. [Sound tests](../assets/js/siege/sound.test.js) check the class answers, day and night tunes in all five lands, the final road and the first notes on arrival.
+
+[sailTogether](../e2e/scenarios.js) defends twice, breaks all four gates, finds a ruin after victory and recalls both heroes. It checks canceling by touch and Escape, then confirms travel on the desktop with the phone's invitation still open. Both browsers must see the new land with the right upgrades and a new settlement. Continue opens a separate party on the same land.
+
+[LandTest](../test/last_keep/land_test.exs) verifies peace, boarding distance, spacing for fifteen heroes at the keep and the ship and the full campaign reset. [Peace tests](../assets/js/siege/peace.test.js) check workers at home and at claimed villages, retreat at dusk, celebrations and the skyship in flight. [Signal tests](../assets/js/siege/signals.test.js) check space for the boarding button and that a reconnect never repeats the victory or voyage.
+
+## 2026-12-23 P2 crowded parties
+
+In a fifteen-seat room, names could drift under a different hero. [Party tests](../assets/js/siege/party.test.js) reserve space for each hero and check that damage remains visible when labels are hidden. [playBySymbols](../e2e/scenarios.js) checks the ranger's name on the mage's screen before, during and after a close pass.
+
+## 2026-12-27 Shared proxy and old invites
+
+[Deployment tests](../assets/js/image.test.js) run two deployments with overlapping pulls against a Docker stand-in. Both pulls must see their own token. Only one deploy may create the network and proxy. A later game must leave the operator's proxy configuration alone. A failed pull must remove the temporary credentials before any proxy work.
+
+For the socket check, run the proxy from the production image on loopback with two routes. Join a game, switch the other upstream and remove that route. Without a stream delay the first change closed the Phoenix socket with code 1001. With the delay, Chrome moved a hero 530 units on one connection. A second client received 60 more ticks on its original socket. [Deploy production](../.github/workflows/deploy.yml) also checks the permanent redirects for Classic and campaign invites, including an encoded space in the query.
+
+## 2026-12-27 Building immediately after recall
+
+[sailTogether](../e2e/scenarios.js) waits for both the hidden recall button and a painted home camera before placing the tower. With a delayed frame, the server had already returned the knight to (640, 455) but the camera was still 397 units east. The same click placed the tower once the camera returned to (0, 0).
+
+## 2026-12-29 Classic wall placement and pursuit
+
+[The first browser group](https://github.com/dominicletz/last-keep/actions/runs/52436036999) stopped on the second wall click. Returning from the northwest at (−119.9, −48.1) reproduced the refusal. The old southeast offset pointed inside the keep. [Steering tests](../e2e/steer.test.js) check the snapped site for every two-unit step around the keep within the return radius. They also walk a warrior to the opposite face.
+
+[twoPlayerNight](../e2e/scenarios.js) still clicks the keep first and verifies that the refusal costs nothing. After the walk and blur, one outward click must place exactly one wall, consume eight wood and disarm the build. Both heroes use the existing route around the keep when chasing a goblin. The clicks, Fireball, damage numbers, wave clear and time limits stay in force.
+
+A mage following the warrior stopped at (−35.8, −117.6). The warrior saw both goblins but the mage could not see the one at (88.7, 61). Now both players walk to separate posts at the front of the keep before nightfall. Each client waits for a new frame after waking. Both cameras still have to show both goblins before the mage fires. Both clients are drawing when the test compares keep health.

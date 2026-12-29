@@ -1,6 +1,7 @@
 import { icon } from "./icons.js"
 import { fallingLinks } from "./roads.js"
 import { keep } from "./signals.js"
+import { flyShip } from "./peace.js"
 
 const prizes = {
   mine: icon("stone"),
@@ -14,6 +15,8 @@ const lives = {
   claim: 1600,
   delivery: 1700,
   chest: 1250,
+  victory: 3600,
+  sail: 2700,
   liberate: 2300,
   unlock: 950,
   gateHit: 320,
@@ -60,14 +63,46 @@ function collect(ctx, { x, y, place }, p, state, { light, oval }) {
   }
 }
 
-export function paintSignals(ctx, active, now, state, tools) {
+function fireworks(ctx, view, p, { box, light }) {
+  const colors = ["#ffbf57", "#8bfff8", "#fff19d", "#ffa792"]
+  for (let i = 0; i < 4; i++) {
+    const age = (p - 0.1 - i * 0.15) * 2.5
+    if (age < 0 || age > 1) continue
+    const x = view.x + 640 + (i % 2 ? 1 : -1) * (i < 2 ? 300 : 165)
+    const y = view.y + 224 - 61 * Math.sin(i * 2)
+    const color = colors[i]
+    if (age < 0.24) {
+      const v = y + 168 * (1 - age / 0.24)
+      light(ctx, x, v, 28, color + "8e")
+      box(ctx, "#ffffd5", x - 2, v, 4, 12)
+      continue
+    }
+    const burst = (age - 0.24) / 0.76
+    const distance = 122 * burst * (2 - burst)
+    ctx.globalAlpha = 1 - burst ** 2
+    for (let n = 0; n < 28; n++) {
+      const a = (n * Math.PI) / 14
+      const radius = n % 2 ? distance : distance * 0.65
+      const u = x + Math.sin(a) * radius
+      const v = y + Math.cos(a) * radius + burst ** 2 * 80
+      light(ctx, u, v, 13, color + "81")
+      box(ctx, color, u - 3, v - 3, 6, 6)
+      if (n % 2) box(ctx, "#ffffe8", u - 1, v - 5, 2, 9)
+    }
+    ctx.globalAlpha = 1
+  }
+}
+
+export function paintSignals(ctx, active, now, state, tools, view) {
   const { light, oval } = tools
   for (const signal of active) {
     const { x, y, kind } = signal
     const p = Math.min(1, Math.max(0, (now - signal.start) / lives[kind]))
     ctx.save()
     ctx.globalAlpha = 1 - p ** 2
-    if (kind === "claim" || kind === "chest") {
+    if (kind === "victory") fireworks(ctx, view, p, tools)
+    else if (kind === "sail") flyShip(ctx, signal, now, p, tools)
+    else if (kind === "claim" || kind === "chest") {
       collect(ctx, kind === "claim" ? signal : { ...signal, place: "chest" }, p, state, tools)
     } else if (kind === "delivery") {
       for (let i = 0; i < signal.amount; i++) {

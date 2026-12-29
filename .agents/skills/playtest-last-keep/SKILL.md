@@ -6,6 +6,18 @@ disable-model-invocation: true
 
 # Playtest Last Keep
 
+In Classic, return from the northwest and try a wall inside the keep, then face away and place one outside. Check the wood spent on each click. Gather at the front of the keep. Compare the goblins in both views before the mage attacks. If the last goblin reaches the other side, follow it around the keep and watch for the next night's approach markers.
+
+Recall from a gate and build on the first frame showing the keep. Check the tower stands on the road you selected.
+
+When testing a domain move, have the guest open an old invite. Compare the room code and roster on both screens. Check Continue in the browser that earned the unlock on the new hostname.
+
+Gather the party at the door with names on. Check that each name sits directly above the right hero. Walk apart and confirm names return. Wounded heroes should still show their health with symbols on.
+
+Play the same discovery on a phone with symbols and a desktop with labels. Ask the mage and ranger how they recognize earning a point, then compare their equipment after spending it. Watch the workers at a village. Recall two heroes together before victory. Both must be visible at home. After the last gate, find another ruin, follow the beacon, recall both heroes and check that each is visible. Cancel boarding once, then let one player confirm while the other is still deciding. Check that the new land sounds different and both heroes keep their choices.
+
+On a delayed connection to Classic, walk past the keep and return from the opposite side. Check the raise hint at the stopped position before walking in.
+
 In the five lands, scout during a whole second day. Try a muted crossing and listen on the next one. Use the shadows, bells and home beacon to decide when to return. Ask which gate is sealed and what it needs. Compare the timber rack and stone cart before mining, after mining and after settling. Check that the road looks safe after a gate falls.
 
 At dawn on the main game, ask each hero to identify the new point without reading the guide. Have one player postpone the upgrade. On a muted phone, hold a build and a landmark to inspect them, then release and check that neither was purchased.

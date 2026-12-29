@@ -1,3 +1,5 @@
+import { sailed } from "./signals.js"
+
 const cues = { hex: 92, hit: 75, slash: 175, burst: 100, dash: 360, heal: 720, arrow: 490, fire: 125 }
 const phrases = {
   level: [
@@ -22,11 +24,84 @@ const phrases = {
   ]
 }
 
-const score = {
-  day: [294, 0, 440, 523, 392, 0, 330, 0, 262, 0, 392, 494, 330, 392, 0, 0],
-  dusk: [147, 0, 0, 0, 220, 0, 0, 0],
-  night: [147, 0, 175, 220, 131, 0, 165, 196]
+const scores = {
+  1: {
+    voice: "triangle",
+    sustain: 1.5,
+    wind: 1,
+    day: [
+      293.7, 0, 440, 494, 370, 0, 329.6, 0, 246.9, 0, 370, 494, 329.6, 370, 0, 0, 293.7, 0, 370, 0, 440, 494, 0, 440,
+      329.6, 0, 370, 0, 293.7, 0, 0, 0
+    ],
+    night: [147, 0, 175, 220, 131, 0, 165, 196, 147, 0, 220, 0, 175, 165, 147, 0],
+    calls: [
+      [0, 1910, 3250, 0.14],
+      [0.18, 2950, 1680, 0.17]
+    ]
+  },
+  2: {
+    voice: "sine",
+    sustain: 2.4,
+    wind: 0.82,
+    day: [
+      494, 0, 0, 740, 587, 0, 0, 0, 370, 0, 494, 0, 554, 0, 0, 0, 659, 0, 0, 740, 987.8, 0, 0, 587, 554, 0, 370, 0, 494,
+      0, 0, 0
+    ],
+    night: [123, 0, 0, 185, 247, 0, 220, 0, 196, 0, 0, 165, 185, 0, 123, 0],
+    calls: [
+      [0, 1976, 1974, 1.2],
+      [0.29, 1480, 1478, 1.45]
+    ]
+  },
+  3: {
+    voice: "triangle",
+    sustain: 0.7,
+    wind: 0.45,
+    day: [
+      220, 0, 233, 220, 165, 0, 220, 0, 349, 0, 329.6, 0, 233, 220, 0, 0, 220, 0, 329.6, 349, 440, 0, 0, 349, 329.6, 0,
+      233, 220, 165, 0, 0, 0
+    ],
+    night: [110, 117, 110, 0, 165, 0, 117, 0, 110, 0, 165, 175, 165, 117, 110, 0],
+    calls: [
+      [0, 815, 148, 0.07],
+      [0.13, 1350, 285, 0.09],
+      [0.48, 562, 74, 0.12]
+    ]
+  },
+  4: {
+    voice: "sine",
+    sustain: 2.1,
+    wind: 0.65,
+    day: [
+      311, 466, 0, 622, 523, 0, 466, 0, 349, 523, 0, 698, 622, 0, 523, 0, 415.3, 587, 0, 784, 698, 0, 622, 0, 466, 0,
+      349, 0, 311, 0, 0, 0
+    ],
+    night: [156, 233, 0, 311, 208, 0, 233, 0, 175, 262, 0, 349, 233, 0, 156, 0],
+    calls: [
+      [0, 530, 1040, 0.22],
+      [0.35, 361, 726, 0.3]
+    ]
+  },
+  5: {
+    voice: "triangle",
+    sustain: 2.6,
+    wind: 0.28,
+    day: [
+      165, 0, 0, 0, 246.9, 0, 311, 0, 293.7, 0, 0, 0, 196, 0, 0, 0, 165, 0, 0, 196, 246.9, 0, 329.6, 0, 311, 0, 246.9,
+      0, 165, 0, 0, 0
+    ],
+    night: [165, 0, 0, 0, 156, 0, 123, 0, 98, 0, 0, 123, 156, 0, 165, 0],
+    calls: [
+      [0, 248, 243, 2.7],
+      [0.09, 252, 245, 2.4]
+    ]
+  }
 }
+const twilight = [147, 0, 0, 0, 220, 0, 0, 0]
+const peace = [
+  659.3, 0, 784, 0, 523.3, 0, 0, 0, 349, 0, 523.3, 0, 659.3, 0, 0, 0, 329.6, 0, 494, 0, 587.3, 0, 523.3, 0, 261.6, 0, 0,
+  0, 0, 0, 0, 0
+]
 const bells = { 12: 294, 6: 392, 2: 440 }
 const landmarks = {
   mine: [1260, 890, 0.13],
@@ -87,7 +162,7 @@ export function sound(button) {
     play(osc, bus, t, seconds, volume, Math.min(seconds / 10, 0.018))
   }
 
-  function wind() {
+  function wind(rate) {
     if (!breeze) {
       breeze = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate)
       const data = breeze.getChannelData(0)
@@ -99,6 +174,7 @@ export function sound(button) {
     }
     const leaves = ctx.createBufferSource()
     leaves.buffer = breeze
+    leaves.playbackRate.value = rate
     play(leaves, output, ctx.currentTime, 3, 0.032, 1.45)
   }
 
@@ -106,6 +182,23 @@ export function sound(button) {
     for (const [delay, hz, seconds] of phrases[kind]) {
       note(hz, seconds, 0.085, "triangle", hz, delay)
       note(hz * 2, seconds * 0.45, 0.014, "sine", hz * 2, delay)
+    }
+    if (kind !== "level") return
+    next.set("music", ctx.currentTime + 1)
+    switch (hero?.role) {
+      case "knight":
+        note(218, 0.53, 0.05, "triangle", 220, 0.32)
+        note(291, 0.78, 0.052, "triangle", 294, 0.46)
+        break
+      case "ranger":
+        note(650, 0.17, 0.038, "sine", 659, 0.34)
+        note(549, 0.16, 0.036, "sine", 554, 0.42)
+        note(583, 0.36, 0.044, "sine", 587, 0.5)
+        break
+      case "mage":
+        note(988, 0.84, 0.028, "sine", 989, 0.35)
+        note(1319, 0.8, 0.025, "sine", 1321, 0.46)
+        note(1175, 1, 0.032, "sine", 1174, 0.57)
     }
   }
 
@@ -144,28 +237,36 @@ export function sound(button) {
 
   function music() {
     if (!scene || !output || document.hidden || ctx.currentTime < quietUntil || voices.size > 18) return
+    if (ctx.currentTime < next.get("music")) return
     const night = scene.phase === "night"
-    if (!night && scene.phase !== "build") return
-    const dusk = scene.dayLength > 0 && scene.dayRemaining <= 12
-    const melody = night ? score.night : dusk ? score.dusk : score.day
+    const won = scene.phase === "won"
+    if (!night && !won && scene.phase !== "build") return
+    const dusk = scene.phase === "build" && scene.dayLength > 0 && scene.dayRemaining <= 12
+    const score = scores[scene.land] || scores[1]
+    const melody = won ? peace : night ? score.night : dusk ? twilight : score.day
     const hz = melody[beat % melody.length]
-    if (beat % 4 === 0) note(hz / 2, 1.9, 0.026, "triangle")
-    if (hz) note(hz, 1.15, 0.017)
+    if (hz && (dusk || beat % 48 < 32)) {
+      if (beat % 4 === 0) note(hz / 2, 1.9, 0.021, "triangle")
+      if (won) note(hz, 2.5, 0.02)
+      else note(hz, score.sustain, 0.017, score.voice)
+    }
     if (night) {
       if (beat % 4 === 0 || beat % 8 === 5) {
         const source = scene.lanes?.[scene.retaliation] || scene.enemies?.[0] || scene.lanes?.find((p) => p.count)
         note(112, 0.54, 0.045, "sine", 42, 0, direction(source))
       }
     } else if (!dusk) {
-      if (beat % 24 === 3) wind()
+      if (beat % 24 === 3) wind(score.wind)
       if (beat % 32 === 9 || beat % 32 === 28) {
         const side = beat % 32 === 9 ? -1 : 1
         const bus = stereo(side * 0.53)
-        note(2150 + 240 * side, 0.14, 0.009, "sine", 3250, 0, bus)
-        note(2950, 0.17, 0.007, "sine", 1940 + 260 * side, 0.18, bus)
+        const pitch = side === 1 ? 1.125 : 1
+        for (const [delay, from, to, seconds] of score.calls) {
+          note(from * pitch, seconds, 0.009, "sine", to * pitch, delay, bus)
+        }
       }
     }
-    if (!night) nearby()
+    if (!night && !won) nearby()
     beat++
   }
 
@@ -285,6 +386,7 @@ export function sound(button) {
   return {
     update(view, myId, events = [], reset = false, signals = []) {
       const changed = scene?.phase !== view.phase
+      const arrived = sailed(scene, view)
       scene = view
       hero = view.players?.find((p) => p.id === myId)
       if (changed || reset) beat = 0
@@ -299,17 +401,31 @@ export function sound(button) {
       }
       const fresh = view.effects.filter((e) => e.id > latest)
       for (const effect of fresh) latest = Math.max(latest, effect.id)
-      if (reset || document.hidden || !output) return
+      if (document.hidden || !output) return
+      if (reset) {
+        if (arrived) {
+          next.set("music", ctx.currentTime + 0.72)
+          note(348, 0.36, 0.059, "triangle", 349)
+          note(522, 0.76, 0.052, "triangle", 523, 0.21)
+        }
+        return
+      }
 
       const road = signals.find((s) => s.kind === "liberate")
       if (road && ready("liberate", 0.5)) liberate(road)
-      else if (changed) {
+      else if (changed && view.phase !== "won") {
         if (view.phase === "night") horn()
         else note(294, 1, 0.05, "triangle", view.phase === "over" ? 65 : 294)
       }
       for (const event of events) if (event.hero === myId) flourish(event.kind)
       for (const event of signals) {
-        if (event.kind === "delivery" || event.kind === "liberate" || (road && event.kind === "gateHit")) continue
+        if (
+          event.kind === "delivery" ||
+          event.kind === "victory" ||
+          event.kind === "liberate" ||
+          (road && event.kind === "gateHit")
+        )
+          continue
         signal(event)
       }
       if (ctx.currentTime < quietUntil || signals.some((s) => s.kind === "chest" || s.kind === "gateHit")) return

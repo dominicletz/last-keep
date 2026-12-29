@@ -7,6 +7,30 @@ defmodule LastKeep.Siege do
   alias LastKeep.Siege.Land
   @hz 20
   @keep %{x: 640, y: 360}
+  @ship %{x: 762, y: 584, reach: 190}
+  @capacity 15
+  @homes (for slot <- 0..(@capacity - 1) do
+            ring = div(slot, 8)
+            angle = :math.pi() * (0.5 + 0.75 * slot + 0.125 * ring)
+            radius = 95 + ring * 60
+
+            %{
+              x: @keep.x + round(radius * :math.cos(angle)),
+              y: @keep.y + round(radius * :math.sin(angle))
+            }
+          end)
+  @berths [
+    hd(@homes)
+    | for i <- 0..(@capacity - 2) do
+        angle = :math.pi() * i / (@capacity - 2)
+        radius = if rem(i, 2) == 0, do: 178, else: 120
+
+        %{
+          x: @ship.x + round(radius * :math.cos(angle)),
+          y: @ship.y + round(radius * :math.sin(angle))
+        }
+      end
+  ]
   @entries [%{x: 128, y: 164}, %{x: 1152, y: 164}, %{x: 128, y: 556}, %{x: 1152, y: 556}]
   @roles %{"knight" => 180, "ranger" => 110, "mage" => 100}
   @monsters %{
@@ -23,6 +47,8 @@ defmodule LastKeep.Siege do
          |> Map.put("repair", @repair_cost)
   @actions %{"strike" => :strike, "skill" => :skill, "ultimate" => :ultimate, "dash" => :dash}
   @abilities [:recall | Map.values(@actions)]
+
+  def capacity, do: @capacity
 
   def new(seed \\ 0) do
     new(seed, 1)
@@ -66,10 +92,11 @@ defmodule LastKeep.Siege do
   end
 
   def join(state, id, name, role)
-      when is_binary(id) and is_binary(name) and is_map_key(@roles, role) do
+      when is_binary(id) and is_binary(name) and is_map_key(@roles, role) and
+             map_size(state.players) < @capacity do
     occupied = Enum.map(Map.values(state.players), & &1.slot)
     slot = Enum.find(0..map_size(state.players), &(&1 not in occupied))
-    angle = :math.pi() / 2 + slot * 2.4
+    home = Enum.fetch!(@homes, slot)
     hp = @roles[role]
 
     hero = %{
@@ -83,8 +110,8 @@ defmodule LastKeep.Siege do
       role: role,
       hp: hp,
       maxHp: hp,
-      x: 640 + 95 * :math.cos(angle),
-      y: 360 + 95 * :math.sin(angle),
+      x: home.x,
+      y: home.y,
       dx: 0,
       dy: 0,
       strike: 0,
@@ -113,6 +140,7 @@ defmodule LastKeep.Siege do
           |> Map.drop([:dx, :dy, :revive, :slot, :strike_span])
           |> Map.merge(%{
             reach: reach,
+            canSail: can_sail?(state, hero),
             canHaste: upgrade(hero, "haste") != nil,
             gateTarget: if(is_map(gate), do: gate.id),
             durations: durations(hero, state.tick)
@@ -138,6 +166,7 @@ defmodule LastKeep.Siege do
       dayRemaining: day_remaining,
       dayLength: if(state.phase == "build", do: div(state.elapsed + state.time, @hz), else: 0),
       gateReach: @gate_reach,
+      ship: if(state.phase == "won", do: @ship),
       costs: @costs,
       players: players,
       lanes: lanes,
@@ -155,24 +184,35 @@ defmodule LastKeep.Siege do
     end
   end
 
-  defp act(%{phase: "won", land: land} = state, _, %{"action" => "next"}) when land < 5 do
-    fresh = %{new(state.seed + 1, land + 1) | tick: state.tick, sequence: state.sequence}
+  defp can_sail?(state, hero) do
+    state.phase == "won" and hero.hp > 0 and distance(hero, @ship) <= @ship.reach
+  end
+
+  defp embark(state, land) do
+    fresh = %{new(state.seed + 1, land) | tick: state.tick, sequence: state.sequence}
 
     Enum.reduce(state.players, fresh, fn {id, hero}, s ->
       s = join(s, id, hero.name, hero.role)
-      carried = Map.take(hero, [:might, :haste, :vigor, :points, :maxHp])
-      update_in(s.players[id], fn p -> Map.merge(%{p | hp: hero.maxHp}, carried) end)
+
+      if land > state.land do
+        carried = Map.take(hero, [:might, :haste, :vigor, :points, :maxHp])
+        update_in(s.players[id], fn p -> Map.merge(%{p | hp: hero.maxHp}, carried) end)
+      else
+        s
+      end
     end)
   end
 
-  defp act(state, _, %{"action" => "restart"})
-       when state.phase == "over" or (state.phase == "won" and state.land == 5) do
-    index = if state.phase == "won", do: 1, else: state.land
-    fresh = %{new(state.seed + 1, index) | tick: state.tick, sequence: state.sequence}
-    Enum.reduce(state.players, fresh, fn {id, hero}, s -> join(s, id, hero.name, hero.role) end)
+  defp act(%{phase: "over"} = state, _, %{"action" => "restart"}), do: embark(state, state.land)
+  defp act(%{phase: "over"} = state, _, _), do: state
+
+  defp act(%{phase: "won", land: index} = state, p, %{"action" => "next"}) when index < 5 do
+    if can_sail?(state, p), do: embark(state, index + 1), else: state
   end
 
-  defp act(%{phase: phase} = state, _, _) when phase in ["over", "won"], do: state
+  defp act(%{phase: "won", land: 5} = state, p, %{"action" => "restart"}) do
+    if can_sail?(state, p), do: embark(state, 1), else: state
+  end
 
   defp act(state, p, %{"action" => "move", "x" => x, "y" => y})
        when is_number(x) and is_number(y) and abs(x) <= 1 and abs(y) <= 1 do
@@ -184,7 +224,8 @@ defmodule LastKeep.Siege do
   defp act(state, p, %{"action" => "claim"}), do: Land.claim(state, p)
 
   defp act(state, p, %{"action" => "recall"}) when state.tick >= p.recall do
-    home = %{p | x: 640, y: 455, dx: 0, dy: 0}
+    berth = Enum.fetch!(if(state.phase == "won", do: @berths, else: @homes), p.slot)
+    home = %{p | x: berth.x, y: berth.y, dx: 0, dy: 0}
     state |> put_in([:players, p.id], home) |> cooldown(p, :recall) |> effect("dash", p, home, 0)
   end
 
@@ -197,6 +238,8 @@ defmodule LastKeep.Siege do
       hero -> put_in(state.players[p.id], %{hero | points: points - 1})
     end
   end
+
+  defp act(%{phase: "won"} = state, _, _), do: state
 
   defp act(state, _, %{"action" => "build", "kind" => "repair"})
        when state.wood >= @repair_cost and state.hp < state.maxHp do
@@ -418,7 +461,7 @@ defmodule LastKeep.Siege do
     tick = state.tick + 1
     state = %{state | tick: tick, effects: Enum.filter(state.effects, &(&1.until > tick))}
 
-    if state.phase in ["over", "won"] do
+    if state.phase == "over" do
       state
     else
       players = Map.new(state.players, fn {id, p} -> {id, walk(p, tick)} end)
@@ -437,7 +480,11 @@ defmodule LastKeep.Siege do
     end
   end
 
-  defp walk(%{hp: 0} = p, tick) when tick >= p.revive, do: %{p | hp: p.maxHp, x: 640, y: 455}
+  defp walk(%{hp: 0} = p, tick) when tick >= p.revive do
+    home = Enum.fetch!(@homes, p.slot)
+    %{p | hp: p.maxHp, x: home.x, y: home.y}
+  end
+
   defp walk(%{hp: 0} = p, _), do: p
   defp walk(p, _), do: move(p, p.dx, p.dy, 10)
 
@@ -460,6 +507,7 @@ defmodule LastKeep.Siege do
     end
   end
 
+  defp advance(%{phase: "won"} = state), do: state
   defp advance(%{phase: "build", time: 0} = state), do: state
   defp advance(%{phase: "build", time: 1} = state), do: start(state)
 

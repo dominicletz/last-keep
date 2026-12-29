@@ -1,4 +1,8 @@
+import { icon } from "./icons.js"
+
 const colors = { level: "#ffce46", might: "#ff8348", haste: "#62edff", vigor: "#ff6880" }
+
+const crests = { knight: icon("bash"), ranger: icon("volley"), mage: icon("frost") }
 
 function glint(ctx, x, y, size, color) {
   x = Math.round(x)
@@ -22,8 +26,9 @@ function halo(ctx, radius, color) {
   ctx.stroke()
 }
 
-function radiance(ctx, p, color, mine) {
-  const radius = 30 + (mine ? 69 : 29) * (1 - (1 - p) ** 3)
+function radiance(ctx, p, color, mine, role) {
+  const lift = 1 - (1 - p) ** 3
+  const radius = 30 + (mine ? 69 : 29) * lift
   halo(ctx, radius, color)
   if (mine) halo(ctx, radius - 7, "#fffaca")
   for (let i = 0; i < (mine ? 18 : 6); i++) {
@@ -38,6 +43,24 @@ function radiance(ctx, p, color, mine) {
       ctx.fillStyle = i % 2 ? color : "#fffbd5"
       ctx.fillRect(Math.round(x), Math.round(y), 3, Math.ceil(pulse * 13))
     }
+  }
+  const size = mine ? 32 : 20
+  const x = mine ? 46 + 26 * lift : 38 + 13 * lift
+  ctx.imageSmoothingEnabled = false
+  for (const sign of [-1, 1]) {
+    ctx.save()
+    ctx.scale(sign, 1)
+    if (role === "knight") {
+      ctx.translate(x, -22 - Math.sin(Math.PI * lift) * 29)
+      ctx.rotate(0.5 * (1 - lift))
+    } else if (role === "ranger") {
+      ctx.translate(x + lift * 9, -17 - 71 * p)
+    } else {
+      ctx.translate(x, -36 - 19 * Math.sin(p * Math.PI * 2))
+      ctx.rotate(Math.PI * p)
+    }
+    ctx.drawImage(crests[role], -size / 2, -size / 2, size, size)
+    ctx.restore()
   }
 }
 
@@ -103,7 +126,7 @@ export function celebrate(ctx, hero, kind, p, mine) {
   glow.addColorStop(1, color + "00")
   ctx.fillStyle = glow
   ctx.fillRect(-76, -102, 152, 152)
-  if (kind === "level") radiance(ctx, p, color, mine)
+  if (kind === "level") radiance(ctx, p, color, mine, hero.role)
   else if (!mine) halo(ctx, 28 + p * 27, color)
   else if (kind === "might") slash(ctx, p, color)
   else if (kind === "haste") wings(ctx, p, color)

@@ -3,6 +3,15 @@ import assert from "node:assert/strict"
 import { icon } from "./icons.js"
 
 const names = [
+  "ship",
+  "eye",
+  "scroll",
+  "book",
+  "boot",
+  "door",
+  "restart",
+  "bloom",
+  "crown",
   "might",
   "haste",
   "vigor",
