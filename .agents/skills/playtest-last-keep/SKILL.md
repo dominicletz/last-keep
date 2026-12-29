@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Playtest Last Keep
 
+In Classic, return from the northwest and try a wall inside the keep, then face away and place one outside. Check the wood spent on each click. Gather at the front of the keep. Compare the goblins in both views before the mage attacks. If the last goblin reaches the other side, follow it around the keep and watch for the next night's approach markers.
+
 Recall from a gate and build on the first frame showing the keep. Check the tower stands on the road you selected.
 
 When testing a domain move, have the guest open an old invite. Compare the room code and roster on both screens. Check Continue in the browser that earned the unlock on the new hostname.

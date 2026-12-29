@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Verify Last Keep
 
+In Classic, run the wall and watch post tests in `e2e/steer.test.js` and `twoPlayerNight`. The warrior can stop anywhere around the keep. One click outward after blur must place one wall for eight wood. Both heroes walk to the front of the keep before the night starts. Wait for a new frame when waking either seat. Both must see both goblins before Fireball. Read all eight enemies on the next night's beacons.
+
 In `sailTogether`, check that the camera has drawn the keep after recall before clicking the tower site. The recall button can hide on the server update while the screen still shows the gate.
 
 For a deployment change, run `node --test assets/js/image.test.js`. Check both `/r/TEST` and `/play/TESTER?name=A%20B&hero=ranger` on the legacy domain for the exact path and query in the permanent redirect. To test shared routing, use an isolated proxy and change a second route while walking. Count game sockets as well as ticks. A reconnect can hide a dropped connection.

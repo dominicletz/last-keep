@@ -161,6 +161,8 @@ The interaction graph is [`docs/GAME-INTERACTIONS.md`](../docs/GAME-INTERACTIONS
 | LK-155 | P2 | co-op | medium | In a full party, overlapping names and health bars hid other heroes. [Party tests](../assets/js/siege/party.test.js) check injured heroes in a crowd. [playBySymbols](../e2e/scenarios.js) moves an ally close and away on a phone to check when the name disappears and returns. | done |
 | LK-156 | deployment review | co-op | high | A change to another game's route closed the game socket. [Deployment tests](../assets/js/image.test.js) require the stream grace period, isolated registry credentials and one shared proxy. The [live workflow](../.github/workflows/deploy.yml) checks Classic and campaign invites. | done |
 | LK-157 | P2 | verification | medium | The voyage test could click a tower site while the camera still showed the gate. [sailTogether](../e2e/scenarios.js) checks the camera after recall and requires the tower on the intended road. | done |
+| LK-158 | P2 | verification | high | The Classic test could aim its second wall back into the keep and chase a goblin straight through it. [Steering tests](../e2e/steer.test.js) check wall placement around the yard and a chase to the opposite face. [twoPlayerNight](../e2e/scenarios.js) requires one wall for eight wood and a clear. | done |
+| LK-159 | P2 | verification | medium | Following the host could leave one goblin outside the mage's view for the whole night. [Steering tests](../e2e/steer.test.js) walk both routes from the far face. [twoPlayerNight](../e2e/scenarios.js) checks both views before Fireball. | done |
 
 ## Fidelity
 

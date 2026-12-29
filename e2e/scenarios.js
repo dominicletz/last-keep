@@ -3,7 +3,7 @@ const { lowContext } = require("./low_tier")
 const { joinTogether, rosterReady } = require("./roster")
 const { SPRITE_HEIGHT, cardSpan, projectBox, sheetHeroHeight } = require("./screen")
 const { settledHolds } = require("./settled")
-const { noteNorth, noteProgress, westStep, settleFields, stoppedTick, walkLoop } = require("./steer")
+const { keysFor, noteNorth, noteProgress, wallAim, watchPosts, westStep, settleFields, stoppedTick, walkLoop } = require("./steer")
 const fs = require("fs")
 const path = require("path")
 const { inflateSync } = require("node:zlib")
@@ -294,19 +294,20 @@ async function invalidPlacementExplains(page) {
 }
 
 async function placeWall(page) {
-  const wood = await page.evaluate(() => window.__lastKeep.wood)
+  const { wood, x, y } = await page.evaluate(() => {
+    const { wood, self } = window.__lastKeep
+    return { wood, x: self.x, y: self.y }
+  })
   const armed = await page.locator('[data-build="wall"]').evaluate((node) => node.classList.contains("on"))
   if (!armed) await pressKey(page, "Digit1")
   await page.evaluate(() => window.__lastKeepTest.blur())
-  const spot = await page.evaluate(() => {
-    const me = window.__lastKeep.self
-    return window.__lastKeep.toClient(me.x + 100, me.y + 36)
-  })
+  const spot = await page.evaluate(({ x, y }) => window.__lastKeep.toClient(x, y), wallAim({ x, y }))
   await page.mouse.click(spot.x, spot.y)
   await page.waitForFunction(
-    (before) => window.__lastKeep.wood < before && window.__lastKeep.buildings >= 1,
+    (before) => window.__lastKeep.wood === before - 8 && window.__lastKeep.buildings === 1,
     wood
   )
+  expect(await page.evaluate(() => window.__lastKeep.structures[0].kind)).toBe("wall")
   await expect(page.locator('[data-build="wall"]')).not.toHaveClass(/\bon\b/)
   await page.screenshot({ path: shot("wall-host.png") })
 }
@@ -470,8 +471,6 @@ async function castFireball(friend, notes) {
 
 async function fight(page, friend, notes) {
   const started = Date.now()
-  let hostKey = null
-  let guestKey = null
   while (Date.now() - started < 50_000) {
     const phase = await page.evaluate(() => window.__lastKeep.phase)
     if (phase !== "wave") break
@@ -481,13 +480,13 @@ async function fight(page, friend, notes) {
       await page.screenshot({ path: shot("combat-host.png") })
       notes.combatShot = true
     }
-    hostKey = await step(page, hostKey)
-    guestKey = await step(friend, guestKey)
+    await step(page)
+    await step(friend)
     const tick = await page.evaluate(() => window.__lastKeep.tick)
     await page.waitForFunction((mark) => window.__lastKeep.tick > mark, tick)
   }
-  if (hostKey) await holdKey(page, hostKey, false)
-  if (guestKey) await holdKey(friend, guestKey, false)
+  await releaseCodes(page)
+  await releaseCodes(friend)
   await sample(page, notes)
   await sample(friend, notes)
 }
@@ -546,7 +545,7 @@ async function pressKey(page, code) {
   await holdKey(page, code, false)
 }
 
-async function step(tab, held) {
+async function step(tab) {
   const plan = await tab.evaluate(() => {
     const game = window.__lastKeep
     const me = game.self
@@ -555,30 +554,17 @@ async function step(tab, held) {
       return Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y)
     })[0]
     if (!monster) return null
-    const dx = monster.x - me.x
-    const dy = monster.y - me.y
-    const dist = Math.hypot(dx, dy)
-    const dirs = [
-      ["KeyW", -1, -1],
-      ["KeyS", 1, 1],
-      ["KeyA", -1, 1],
-      ["KeyD", 1, -1]
-    ]
-    let key = "KeyW"
-    let best = -Infinity
-    for (const [name, x, y] of dirs) {
-      const score = x * dx + y * dy
-      if (score > best) {
-        best = score
-        key = name
-      }
+    return {
+      here: { x: me.x, y: me.y },
+      target: { x: monster.x, y: monster.y },
+      hero: me.hero,
+      click: game.toClient(monster.x, monster.y)
     }
-    return { key, dist, hero: me.hero, click: game.toClient(monster.x, monster.y) }
   })
-  if (!plan) return held
-  if (held && held !== plan.key) await holdKey(tab, held, false)
-  if (plan.dist > 36) await holdKey(tab, plan.key, true)
-  else if (held) await holdKey(tab, held, false)
+  if (!plan) return releaseCodes(tab)
+  const { here, target } = plan
+  const distance = Math.hypot(target.x - here.x, target.y - here.y)
+  await holdCodes(tab, distance > 36 ? keysFor(here, target) : [])
   const viewport = tab.viewportSize()
   const inside =
     plan.click.x > 8 &&
@@ -587,7 +573,6 @@ async function step(tab, held) {
     plan.click.y < viewport.height - 8
   if (inside) await tab.mouse.click(plan.click.x, plan.click.y)
   if (plan.hero === "mage") await pressKey(tab, "KeyQ")
-  return plan.dist > 36 ? plan.key : null
 }
 
 function assertCombat(notes) {
@@ -704,15 +689,29 @@ async function paradeShowsEveryKind(browser) {
   await host.context.close()
 }
 
+async function wakeSeat(page) {
+  await page.bringToFront()
+  const mark = await page.evaluate(() => {
+    window.__lastKeepTest.wake()
+    return window.__lastKeep.renders
+  })
+  await page.waitForFunction((before) => window.__lastKeep.renders > before, mark)
+}
+
 async function twoPlayerNight(browser) {
   const errors = []
   const host = await createHost(browser, "Bob", "warrior")
   const page = host.page
   watch(page, "host", errors)
   const code = await page.evaluate(() => document.body.dataset.code)
+  await page.evaluate(() => window.__lastKeepTest.quiet())
   const guest = await joinQuery(browser, code, "LLL", "mage")
   const friend = guest.page
   watch(friend, "guest", errors)
+  await wakeSeat(friend)
+  await friend.screenshot({ path: shot("coop-guest.png") })
+  await friend.evaluate(() => window.__lastKeepTest.quiet())
+  await wakeSeat(page)
 
   await page.waitForFunction(() => document.querySelector("[data-roster]")?.innerText?.includes("LLL"))
   await expect(page.locator("[data-roster]")).toContainText("Warrior")
@@ -762,10 +761,6 @@ async function twoPlayerNight(browser) {
   await assertDiegeticHud(page)
   await assertWaveClear(page)
   await page.screenshot({ path: shot("coop-host.png") })
-  await friend.screenshot({ path: shot("coop-guest.png") })
-  // The guest stays in the room. Its present is the second SwiftShader page
-  // that pushes this night past the test cap. The goblin read wakes it.
-  await friend.evaluate(() => window.__lastKeepTest.quiet())
 
   await focusClickDoesNotAttack(page)
   await clickDoesNotSpendWithoutABuilding(page)
@@ -785,10 +780,7 @@ async function twoPlayerNight(browser) {
   expect(dayTorch.active).toBe(false)
   expect(dayTorch.auraVisible).toBe(false)
   const notes = blankNotes()
-  // Close on the warrior before the goblins do. An idle mage on the far
-  // side of the ring is dead by the time both of them reach this camera,
-  // and the fireball key then hits a corpse.
-  await walkTowardHost(friend)
+  await Promise.all([standWatch(page, watchPosts.warrior), standWatch(friend, watchPosts.mage)])
   await page.bringToFront()
   await page.locator("[data-start]").click()
   // Dusk is the last eight seconds. A full-frame read on every animation
@@ -845,20 +837,20 @@ async function twoPlayerNight(browser) {
   await expectGoblinsOnYard(page)
   await assertMonsterSpread(page)
   await sample(page, notes)
-  await friend.evaluate(() => window.__lastKeepTest.wake())
-  await friend.bringToFront()
+  await page.evaluate(() => window.__lastKeepTest.quiet())
+  await wakeSeat(friend)
   await expectGoblinsOnYard(friend)
   await castFireball(friend, notes)
+  await friend.screenshot({ path: shot("wave-guest.png") })
+  await wakeSeat(page)
   const sameKeep = await Promise.all([
     page.evaluate(() => window.__lastKeep.keep.hp),
     friend.evaluate(() => window.__lastKeep.keep.hp)
   ])
   expect(Math.abs(sameKeep[0] - sameKeep[1])).toBeLessThan(40)
-  await page.screenshot({ path: shot("wave-host.png") })
-  await friend.screenshot({ path: shot("wave-guest.png") })
   await friend.evaluate(() => window.__lastKeepTest.quiet())
+  await page.screenshot({ path: shot("wave-host.png") })
 
-  await stopWalk(friend)
   await fight(page, friend, notes)
   await page.waitForFunction(() => window.__lastKeep.kills >= 1, { timeout: 30_000 })
   await page.waitForFunction(
@@ -1019,18 +1011,8 @@ async function joinFromForm(browser) {
   await host.context.close()
 }
 
-async function walkTowardHost(page) {
-  await page.evaluate(() => {
-    window.__lastKeepWalk = window.setInterval(() => window.__lastKeepTest.follow(), 50)
-  })
-}
-
-async function stopWalk(page) {
-  await page.evaluate(() => {
-    window.clearInterval(window.__lastKeepWalk)
-    window.__lastKeepWalk = 0
-    for (const code of ["KeyW", "KeyA", "KeyS", "KeyD"]) window.__lastKeepTest.hold(code, false)
-  })
+function standWatch(page, post) {
+  return steer(page, post, (p) => Math.hypot(p.x - post.x, p.y - post.y) <= 30, 15_000, "watch the yard")
 }
 
 async function buildRangeRing(page) {

@@ -709,3 +709,11 @@ For the socket check, run the proxy from the production image on loopback with t
 ## 2026-12-27 Building immediately after recall
 
 [sailTogether](../e2e/scenarios.js) waits for both the hidden recall button and a painted home camera before placing the tower. With a delayed frame, the server had already returned the knight to (640, 455) but the camera was still 397 units east. The same click placed the tower once the camera returned to (0, 0).
+
+## 2026-12-29 Classic wall placement and pursuit
+
+[The first browser group](https://github.com/dominicletz/last-keep/actions/runs/52436036999) stopped on the second wall click. Returning from the northwest at (−119.9, −48.1) reproduced the refusal. The old southeast offset pointed inside the keep. [Steering tests](../e2e/steer.test.js) check the snapped site for every two-unit step around the keep within the return radius. They also walk a warrior to the opposite face.
+
+[twoPlayerNight](../e2e/scenarios.js) still clicks the keep first and verifies that the refusal costs nothing. After the walk and blur, one outward click must place exactly one wall, consume eight wood and disarm the build. Both heroes use the existing route around the keep when chasing a goblin. The clicks, Fireball, damage numbers, wave clear and time limits stay in force.
+
+A mage following the warrior stopped at (−35.8, −117.6). The warrior saw both goblins but the mage could not see the one at (88.7, 61). Now both players walk to separate posts at the front of the keep before nightfall. Each client waits for a new frame after waking. Both cameras still have to show both goblins before the mage fires. Both clients are drawing when the test compares keep health.

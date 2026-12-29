@@ -1,7 +1,8 @@
 const assert = require("node:assert/strict")
 const { test } = require("node:test")
 const { keepSolid, keysAround } = require("../assets/js/input.js")
-const { westStep, axes, keysFor, settleFields, stoppedTick, walkHitsKeep, noteNorth, noteProgress, walkLoop } = require("./steer")
+const { placementReason } = require("../assets/js/hud.js")
+const { westStep, axes, keysFor, settleFields, stoppedTick, wallAim, watchPosts, walkHitsKeep, noteNorth, noteProgress, walkLoop } = require("./steer")
 
 const SPEED = 155
 const DT = 0.05
@@ -34,6 +35,34 @@ function walk(start, goal) {
   }
   return { ok: Math.hypot(goal.x - x, goal.y - y) <= 30, t, x, y }
 }
+
+test("the first wall snaps to a legal site from every side of the keep", () => {
+  const reason = (me) => placementReason({ ...me, range: 180 }, wallAim(me), { wood: 48 }, {
+    kind: "wall", claimed: [], buildings: []
+  })
+  assert.equal(reason({ x: -119.9, y: -48.1 }), "")
+  for (let x = -140; x <= 140; x += 2) {
+    for (let y = -140; y <= 140; y += 2) {
+      if (Math.hypot(x, y) >= 140 || keepSolid(x, y)) continue
+      assert.equal(reason({ x, y }), "", `wall from (${x}, ${y})`)
+    }
+  }
+})
+
+test("a warrior can chase a goblin attacking the opposite wall of the keep", () => {
+  const result = walk({ x: 120, y: 0 }, { x: -115, y: 0 })
+  assert.equal(result.ok, true, JSON.stringify(result))
+})
+
+test("both first-night watch posts are reachable from the far face of the keep", () => {
+  for (const goal of Object.values(watchPosts)) {
+    assert.equal(keepSolid(goal.x, goal.y), false)
+    for (const start of [{ x: -35.8, y: -117.6 }, { x: -119.9, y: -48.1 }, { x: 70.7, y: -109.6 }]) {
+      const result = walk(start, goal)
+      assert.equal(result.ok, true, JSON.stringify({ start, goal, result }))
+    }
+  }
+})
 
 test("the keep face takes the tangent, not due west", () => {
   const keys = keysAround(73.5, 0, -400, 80)
