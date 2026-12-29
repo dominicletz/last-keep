@@ -163,6 +163,8 @@ The interaction graph is [`docs/GAME-INTERACTIONS.md`](../docs/GAME-INTERACTIONS
 | LK-157 | P2 | verification | medium | The voyage test could click a tower site while the camera still showed the gate. [sailTogether](../e2e/scenarios.js) checks the camera after recall and requires the tower on the intended road. | done |
 | LK-158 | P2 | verification | high | The Classic test could aim its second wall back into the keep and chase a goblin straight through it. [Steering tests](../e2e/steer.test.js) check wall placement around the yard and a chase to the opposite face. [twoPlayerNight](../e2e/scenarios.js) requires one wall for eight wood and a clear. | done |
 | LK-159 | P2 | verification | medium | Following the host could leave one goblin outside the mage's view for the whole night. [Steering tests](../e2e/steer.test.js) walk both routes from the far face. [twoPlayerNight](../e2e/scenarios.js) checks both views before Fireball. | done |
+| LK-160 | P2 | co-op | high | Classic could close a room after accepting an invite when the last player left before the guest connected. [Room tests](../test/last_keep/game/room_test.exs) check the frozen clock, independent deadlines, late connection, cancellation and cleanup. [oneSeat](../e2e/scenarios.js) checks that a returning player keeps a single hero. | done |
+| LK-161 | P2 | co-op | high | A slow reload could lose the room before the game script ran. [Page tests](../test/last_keep_web/controllers/page_controller_test.exs) check that the hero can return and repeat visits cannot extend an empty room indefinitely. | done |
 
 ## Fidelity
 

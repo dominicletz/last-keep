@@ -1,6 +1,7 @@
 defmodule LastKeepWeb.PageController do
   use LastKeepWeb, :controller
 
+  alias LastKeep.Game.Room
   alias LastKeep.Game.Rooms
 
   def siege(conn, params) do
@@ -22,7 +23,7 @@ defmodule LastKeepWeb.PageController do
   end
 
   def room(conn, %{"code" => code}) do
-    if Rooms.valid_code?(code) and Rooms.exists?(code) do
+    if Rooms.valid_code?(code) and Room.visit(code) == :ok do
       conn
       |> assign(:page_title, "Last Keep")
       |> assign(:page, "room")

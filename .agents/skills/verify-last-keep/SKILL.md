@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Verify Last Keep
 
+In Classic, run `mix test test/last_keep/game/room_test.exs test/last_keep_web/controllers/page_controller_test.exs` and `oneSeat`. On reload, hold the game script for five seconds and check the same hero returns. For a delayed invite, close the host and hold the guest's successful join response for five seconds. Release it and check that the guest enters with one request and one game socket. After the guest leaves, check that the empty room closes in about four seconds.
+
 In Classic, run the wall and watch post tests in `e2e/steer.test.js` and `twoPlayerNight`. The warrior can stop anywhere around the keep. One click outward after blur must place one wall for eight wood. Both heroes walk to the front of the keep before the night starts. Wait for a new frame when waking either seat. Both must see both goblins before Fireball. Read all eight enemies on the next night's beacons.
 
 In `sailTogether`, check that the camera has drawn the keep after recall before clicking the tower site. The recall button can hide on the server update while the screen still shows the gate.

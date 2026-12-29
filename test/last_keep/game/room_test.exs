@@ -164,6 +164,72 @@ defmodule LastKeep.Game.RoomTest do
     assert hd(back.players).hero == "scout"
   end
 
+  test "a replacement seat gets the lobby window, then disconnect uses the short idle window" do
+    {:ok, code} = Rooms.create(idle_ms: 150, lobby_ms: 3_000, seed: 9)
+    {:ok, token, _, _} = Rooms.enlist(code, %{name: "Ada", hero: :scout, connected: true})
+    :ok = Room.forget(code, token)
+    {:ok, ^token, id, seat} = Rooms.enlist(code, %{name: "Ada", hero: :scout, token: token})
+    room = Process.monitor(GenServer.whereis(Room.via(code)))
+
+    refute_receive {:DOWN, ^room, :process, _, _}, 400
+    assert Room.snapshot(code).tick == seat.tick
+    assert {:ok, ^id, generation, _} = Room.connect(code, token)
+    Room.disconnect(code, token, generation)
+    assert_receive {:DOWN, ^room, :process, _, :normal}, 1_500
+  end
+
+  test "each pending guest keeps a frozen room until that guest connects or the reservation expires" do
+    {:ok, code} = Rooms.create(idle_ms: 150, lobby_ms: 1_200, seed: 5)
+    {:ok, host, _, _} = Rooms.enlist(code, %{name: "Ada", hero: :scout, connected: true})
+    {:ok, guest, _, _} = Rooms.enlist(code, %{name: "Lux", hero: :mage})
+    {:ok, _, _, _} = Rooms.enlist(code, %{name: "Pip", hero: :farmer})
+    {:ok, _, generation, _} = Room.connect(code, guest)
+    Room.disconnect(code, host)
+    Room.disconnect(code, guest, generation)
+    room = Process.monitor(GenServer.whereis(Room.via(code)))
+    frozen = stable_tick(code)
+
+    refute_receive {:DOWN, ^room, :process, _, _}, 400
+    assert Room.snapshot(code).tick == frozen
+    assert_receive {:DOWN, ^room, :process, _, :normal}, 2_000
+  end
+
+  test "playing past a guest's deadline does not buy another lobby window on departure" do
+    {:ok, code} = Rooms.create(idle_ms: 150, lobby_ms: 1_200, seed: 5)
+    {:ok, host, _, _} = Rooms.enlist(code, %{name: "Ada", hero: :scout, connected: true})
+    {:ok, _, _, _} = Rooms.enlist(code, %{name: "Lux", hero: :mage})
+    room = Process.monitor(GenServer.whereis(Room.via(code)))
+
+    refute_receive {:DOWN, ^room, :process, _, _}, 1_300
+    Room.disconnect(code, host)
+    assert_receive {:DOWN, ^room, :process, _, :normal}, 900
+  end
+
+  test "forgetting the last pending guest releases a parked room" do
+    {:ok, code} = Rooms.create(idle_ms: 150, lobby_ms: 3_000, seed: 5)
+    {:ok, host, _, _} = Rooms.enlist(code, %{name: "Ada", hero: :scout, connected: true})
+    {:ok, guest, _, _} = Rooms.enlist(code, %{name: "Lux", hero: :mage})
+    room = Process.monitor(GenServer.whereis(Room.via(code)))
+    Room.disconnect(code, host)
+
+    refute_receive {:DOWN, ^room, :process, _, _}, 400
+    :ok = Room.forget(code, guest)
+    assert_receive {:DOWN, ^room, :process, _, :normal}, 900
+  end
+
+  test "a stale cleanup message cannot end a newer reservation or a live game" do
+    {:ok, code} = Rooms.create(seed: 9)
+    {:ok, guest, _, _} = Rooms.enlist(code, %{name: "Ada", hero: :scout})
+    pid = GenServer.whereis(Room.via(code))
+    {first, _} = :sys.get_state(pid).timer
+    {:ok, _, _, _} = Rooms.enlist(code, %{name: "Lux", hero: :mage})
+    send(pid, {:reap, first})
+    {second, _} = :sys.get_state(pid).timer
+    assert {:ok, _, _, _} = Room.connect(code, guest)
+    send(pid, {:reap, second})
+    assert Enum.any?(Room.snapshot(code).players, & &1.connected)
+  end
+
   test "a stale tick does not start a second clock" do
     {:ok, code} = Rooms.create(seed: 5)
 

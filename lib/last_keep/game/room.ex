@@ -7,11 +7,6 @@ defmodule LastKeep.Game.Room do
   alias LastKeep.Game.Sim
   alias LastKeep.Game.Snapshot
 
-  # A closed browser used to leave the sim ticking for ten minutes. Smoke and
-  # playtests open a room per scenario, so those abandoned sims stacked on the
-  # box and the next room's inputs stalled. An empty room freezes the sim at
-  # once. After a player has connected, it terminates a few seconds later so a
-  # reload can rejoin. A room that nobody ever opened lasts @lobby_ms.
   @empty_ms 4_000
   @lobby_ms 60_000
 
@@ -28,6 +23,12 @@ defmodule LastKeep.Game.Room do
   def start_link(opts) do
     code = Keyword.fetch!(opts, :code)
     GenServer.start_link(__MODULE__, opts, name: via(code))
+  end
+
+  def visit(code) do
+    GenServer.call(via(code), :visit)
+  catch
+    :exit, {reason, {GenServer, :call, _}} when reason in [:noproc, :normal] -> :missing
   end
 
   def join(code, attrs), do: GenServer.call(via(code), {:join, attrs})
@@ -66,6 +67,7 @@ defmodule LastKeep.Game.Room do
       scored: false,
       empty_since: System.monotonic_time(:millisecond),
       saw_connection: false,
+      join_deadlines: %{},
       empty_ms: Keyword.get(opts, :idle_ms, @empty_ms),
       lobby_ms: Keyword.get(opts, :lobby_ms, @lobby_ms),
       auto_tick: Keyword.get(opts, :auto_tick, true),
@@ -77,11 +79,17 @@ defmodule LastKeep.Game.Room do
   end
 
   @impl true
+  def handle_call(:visit, _from, state) do
+    since = state.empty_since || System.monotonic_time(:millisecond)
+    state = put_in(state.join_deadlines[:page], since + state.lobby_ms)
+    {:reply, :ok, if(connected?(state), do: state, else: follow_presence(state))}
+  end
+
   def handle_call({:join, attrs}, _from, state) do
     case Sim.join(state.sim, attrs) do
       {:ok, sim} ->
         player = sim.players[attrs.id]
-        state = note_presence(%{state | sim: sim})
+        state = accept_seat(%{state | sim: sim}, player)
         {:reply, {:ok, player.public_id, Snapshot.deliver(sim)}, follow_presence(state)}
 
       {:error, reason} ->
@@ -107,7 +115,7 @@ defmodule LastKeep.Game.Room do
 
         player = %{sim.players[id] | generation: generation}
         sim = %{sim | players: Map.put(sim.players, id, player)}
-        state = note_presence(%{state | sim: sim})
+        state = accept_seat(%{state | sim: sim}, player)
 
         {:reply, {:ok, player.public_id, generation, Snapshot.deliver(sim)},
          follow_presence(state)}
@@ -124,7 +132,13 @@ defmodule LastKeep.Game.Room do
   end
 
   def handle_call({:forget, id}, _from, state) do
-    {:reply, :ok, %{state | sim: Sim.forget(state.sim, id)}}
+    state = %{
+      state
+      | sim: Sim.forget(state.sim, id),
+        join_deadlines: Map.delete(state.join_deadlines, id)
+    }
+
+    {:reply, :ok, follow_presence(state)}
   end
 
   def handle_call({:spawn_monster, attrs}, _from, state) do
@@ -167,34 +181,13 @@ defmodule LastKeep.Game.Room do
   # starting another clock left both running, so every join could double the
   # tick. Only the ref stored in state is the live clock.
   def handle_info({:tick, ref}, %{timer: {ref, _timer}} = state) do
-    state = advance(%{state | timer: nil})
-    state = note_presence(state)
-
-    if connected?(state) do
-      {:noreply, schedule_tick(%{state | empty_since: nil})}
-    else
-      case park(state) do
-        {:stop, state} -> {:stop, :normal, state}
-        state -> {:noreply, state}
-      end
-    end
+    {:noreply, follow_presence(advance(%{state | timer: nil}))}
   end
 
   def handle_info({:tick, _ref}, state), do: {:noreply, state}
 
   def handle_info({:reap, ref}, %{timer: {ref, _timer}} = state) do
-    state = note_presence(%{state | timer: nil})
-
-    cond do
-      connected?(state) ->
-        {:noreply, schedule_tick(%{state | empty_since: nil})}
-
-      true ->
-        case park(state) do
-          {:stop, state} -> {:stop, :normal, state}
-          state -> {:noreply, state}
-        end
-    end
+    {:stop, :normal, state}
   end
 
   def handle_info({:reap, _ref}, state), do: {:noreply, state}
@@ -224,12 +217,24 @@ defmodule LastKeep.Game.Room do
     Enum.any?(state.sim.players, fn {_id, player} -> player.connected end)
   end
 
-  defp note_presence(state) do
-    if connected?(state), do: %{state | saw_connection: true}, else: state
+  defp accept_seat(state, %{id: id, connected: true}) do
+    %{state | join_deadlines: Map.drop(state.join_deadlines, [:page, id]), saw_connection: true}
   end
 
-  # Someone is here: run the sim. A seat that has not opened the socket yet
-  # keeps the longer lobby wait, measured from this join.
+  defp accept_seat(state, %{id: id}) do
+    expires = System.monotonic_time(:millisecond) + state.lobby_ms
+    deadlines = state.join_deadlines |> Map.delete(:page) |> Map.put(id, expires)
+    %{state | join_deadlines: deadlines}
+  end
+
+  defp idle_deadline(state, since) do
+    limit = if state.saw_connection, do: state.empty_ms, else: state.lobby_ms
+
+    Enum.reduce(state.join_deadlines, since + limit, fn {_, expires}, latest ->
+      max(expires, latest)
+    end)
+  end
+
   defp follow_presence(%{auto_tick: false} = state), do: state
 
   defp follow_presence(state) do
@@ -237,21 +242,8 @@ defmodule LastKeep.Game.Room do
       schedule_tick(%{state | empty_since: nil})
     else
       now = System.monotonic_time(:millisecond)
-      limit = if state.saw_connection, do: state.empty_ms, else: state.lobby_ms
-      schedule_reap(%{state | empty_since: now}, limit)
-    end
-  end
-
-  defp park(state) do
-    now = System.monotonic_time(:millisecond)
-    empty_since = state.empty_since || now
-    limit = if state.saw_connection, do: state.empty_ms, else: state.lobby_ms
-    waited = now - empty_since
-
-    if waited >= limit do
-      {:stop, %{state | empty_since: empty_since}}
-    else
-      schedule_reap(%{state | empty_since: empty_since}, limit - waited)
+      since = state.empty_since || now
+      schedule_reap(%{state | empty_since: since}, idle_deadline(state, since) - now)
     end
   end
 
