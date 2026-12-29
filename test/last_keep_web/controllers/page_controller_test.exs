@@ -2,6 +2,7 @@ defmodule LastKeepWeb.PageControllerTest do
   use LastKeepWeb.ConnCase, async: false
 
   alias LastKeep.Game.Highscores
+  alias LastKeep.Game.Room
   alias LastKeep.Game.Rooms
 
   setup do
@@ -104,6 +105,31 @@ defmodule LastKeepWeb.PageControllerTest do
 
     conn = get(build_conn(), ~p"/api/highscores")
     assert json_response(conn, 200)["scores"] == []
+  end
+
+  test "a slow room page can reload its hero without extending the next departure", %{conn: conn} do
+    {:ok, code} = Rooms.create(idle_ms: 150, lobby_ms: 3_000, seed: 5)
+    {:ok, token, id, _} = Rooms.enlist(code, %{name: "Ada", hero: :scout, connected: true})
+    room = Process.monitor(GenServer.whereis(Room.via(code)))
+    Room.disconnect(code, token)
+    assert get(conn, ~p"/r/#{code}") |> html_response(200) =~ "start-screen"
+    refute_receive {:DOWN, ^room, :process, _, _}, 400
+    assert {:ok, ^id, generation, snap} = Room.connect(code, token)
+    assert [%{name: "Ada", hero: "scout", connected: true}] = snap.players
+
+    Room.disconnect(code, token, generation)
+    assert_receive {:DOWN, ^room, :process, _, :normal}, 1_500
+  end
+
+  test "repeated room pages cannot keep an abandoned room open indefinitely" do
+    {:ok, code} = Rooms.create(idle_ms: 150, lobby_ms: 1_500, seed: 5)
+    {:ok, token, _, _} = Rooms.enlist(code, %{name: "Ada", hero: :scout, connected: true})
+    room = Process.monitor(GenServer.whereis(Room.via(code)))
+    assert get(build_conn(), ~p"/r/#{code}") |> html_response(200) =~ "start-screen"
+    Room.disconnect(code, token)
+    refute_receive {:DOWN, ^room, :process, _, _}, 900
+    assert get(build_conn(), ~p"/r/#{code}") |> html_response(200) =~ "start-screen"
+    assert_receive {:DOWN, ^room, :process, _, :normal}, 1_100
   end
 
   test "a missing room is a 404", %{conn: conn} do

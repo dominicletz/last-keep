@@ -717,3 +717,11 @@ For the socket check, run the proxy from the production image on loopback with t
 [twoPlayerNight](../e2e/scenarios.js) still clicks the keep first and verifies that the refusal costs nothing. After the walk and blur, one outward click must place exactly one wall, consume eight wood and disarm the build. Both heroes use the existing route around the keep when chasing a goblin. The clicks, Fireball, damage numbers, wave clear and time limits stay in force.
 
 A mage following the warrior stopped at (−35.8, −117.6). The warrior saw both goblins but the mage could not see the one at (88.7, 61). Now both players walk to separate posts at the front of the keep before nightfall. Each client waits for a new frame after waking. Both cameras still have to show both goblins before the mage fires. Both clients are drawing when the test compares keep health.
+
+## 2026-12-29 Slow Classic invites
+
+Two Chrome sessions reproduced a lost seat with an ordinary invite. The host left as the guest joined. Holding the successful HTTP response for 200 ms worked. After 5.1 seconds the room returned 404 and the guest saw “Could not join.” With the fix, the guest entered on the first request in both runs and could start the night.
+
+[Room tests](../test/last_keep/game/room_test.exs) cover a replacement seat, two outstanding invites, a deadline that passes during play, removal of a waiting guest and a stale cleanup message. The simulation must stay frozen until a socket connects. The last departure still closes the room promptly once all waits have ended. [oneSeat](../e2e/scenarios.js) exercises recovery after losing a seat in a browser.
+
+On two cores, a reload could also lose the room before the first socket request. Holding the Classic script for 5.1 seconds reproduced that failure with a saved hero. [Page tests](../test/last_keep_web/controllers/page_controller_test.exs) cover the wait from the room page to the first join and bound repeated page loads to one lobby window while the room is empty. The returning warrior needed no new reservation.

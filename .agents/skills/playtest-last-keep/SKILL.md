@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Playtest Last Keep
 
+Try a Classic invite on a slow phone. Have the host leave while the guest is joining. Reload on the guest's phone. Check that the guest keeps the chosen name and class, sees a single hero for that seat and can start the night.
+
 In Classic, return from the northwest and try a wall inside the keep, then face away and place one outside. Check the wood spent on each click. Gather at the front of the keep. Compare the goblins in both views before the mage attacks. If the last goblin reaches the other side, follow it around the keep and watch for the next night's approach markers.
 
 Recall from a gate and build on the first frame showing the keep. Check the tower stands on the road you selected.
